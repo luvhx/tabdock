@@ -1,0 +1,417 @@
+<template>
+  <Teleport to="body">
+    <div v-if="open" class="modal-backdrop" @click.self="requestClose">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-form-title">
+        <header class="modal-header">
+          <div>
+            <p class="eyebrow">TAG CONFIGURATION</p>
+            <h2 id="tag-form-title">{{ editing ? '编辑标签' : '添加标签' }}</h2>
+          </div>
+          <button
+            type="button"
+            class="icon-button"
+            title="关闭"
+            aria-label="关闭"
+            :disabled="saving"
+            @click="requestClose"
+          >
+            <X :size="19" />
+          </button>
+        </header>
+
+        <form class="tag-form" novalidate @submit.prevent="submit">
+          <div class="modal-body">
+            <div class="form-grid">
+              <label class="field" :class="{ 'has-error': errors.name }">
+                <span>名称 <em>必填</em></span>
+                <input
+                  ref="nameInput"
+                  v-model="form.name"
+                  type="text"
+                  maxlength="80"
+                  placeholder="例如：NAS"
+                  autocomplete="off"
+                  :disabled="saving"
+                />
+                <span v-if="errors.name" class="field-error">{{ errors.name }}</span>
+              </label>
+
+              <label class="field" :class="{ 'has-error': errors.iconUrl }">
+                <span>图标 URL <em>可选</em></span>
+                <span class="icon-input-row">
+                  <TagIcon :src="form.iconUrl.trim()" :name="form.name || '?'" :size="38" />
+                  <input
+                    v-model="form.iconUrl"
+                    type="url"
+                    placeholder="https://example.com/icon.png"
+                    autocomplete="off"
+                    :disabled="saving"
+                  />
+                </span>
+                <span v-if="errors.iconUrl" class="field-error">{{ errors.iconUrl }}</span>
+              </label>
+
+              <label class="field field--full" :class="{ 'has-error': errors.urlPrimary }">
+                <span>主线路 URL <em>必填</em></span>
+                <input
+                  v-model="form.urlPrimary"
+                  type="url"
+                  placeholder="http://192.168.1.10:8080"
+                  autocomplete="off"
+                  :disabled="saving"
+                />
+                <span v-if="errors.urlPrimary" class="field-error">{{ errors.urlPrimary }}</span>
+              </label>
+
+              <label class="field field--full" :class="{ 'has-error': errors.urlBackup }">
+                <span>备用线路 URL <em>可选</em></span>
+                <input
+                  v-model="form.urlBackup"
+                  type="url"
+                  placeholder="https://nas.example.com"
+                  autocomplete="off"
+                  :disabled="saving"
+                />
+                <span class="field-hint">留空时，切换到备用线路会沿用主线路地址。</span>
+                <span v-if="errors.urlBackup" class="field-error">{{ errors.urlBackup }}</span>
+              </label>
+            </div>
+
+            <fieldset class="status-mode-group">
+              <legend>
+                状态来源
+                <span>每个标签单选一种</span>
+              </legend>
+
+              <div class="radio-grid">
+                <label class="radio-card" :class="{ active: form.statusMode === 'none' }">
+                  <input v-model="form.statusMode" type="radio" name="statusMode" value="none" :disabled="saving" />
+                  <span class="radio-card-title"><Circle :size="16" /> 不显示状态</span>
+                  <span class="radio-card-desc">不在侧边栏和快捷方式上显示状态点</span>
+                </label>
+                <label class="radio-card" :class="{ active: form.statusMode === 'onepanel' }">
+                  <input v-model="form.statusMode" type="radio" name="statusMode" value="onepanel" :disabled="saving" />
+                  <span class="radio-card-title"><Server :size="16" /> 1Panel 容器</span>
+                  <span class="radio-card-desc">通过 1Panel API 判断容器是否运行</span>
+                </label>
+                <label class="radio-card" :class="{ active: form.statusMode === 'http' }">
+                  <input v-model="form.statusMode" type="radio" name="statusMode" value="http" :disabled="saving" />
+                  <span class="radio-card-title"><Globe2 :size="16" /> HTTP 探测</span>
+                  <span class="radio-card-desc">后端探测当前线路 URL 是否可达</span>
+                </label>
+              </div>
+
+              <p v-if="form.statusMode === 'http'" class="field-hint status-mode-hint">
+                HTTP 探测会自动使用当前全局线路（主线路或备用线路）对应的标签 URL。
+              </p>
+
+              <div v-if="form.statusMode === 'onepanel'" class="container-picker">
+                <div class="container-picker-head">
+                  <div>
+                    <strong>关联容器</strong>
+                    <span>多个容器时全部运行才显示绿色</span>
+                  </div>
+                </div>
+
+                <div v-if="containersLoading" class="container-loading">
+                  <Loader2 :size="16" class="spin" />
+                  <span>正在读取 1Panel 容器列表…</span>
+                </div>
+                <div v-else-if="containerOptions.length" class="container-options">
+                  <label
+                    v-for="item in containerOptions"
+                    :key="item.name"
+                    class="container-option"
+                    :class="{ selected: form.containers.includes(item.name) }"
+                  >
+                    <input
+                      v-model="form.containers"
+                      type="checkbox"
+                      :value="item.name"
+                      :disabled="saving"
+                    />
+                    <span class="container-option-name">{{ item.name }}</span>
+                    <span class="container-state" :class="containerStateClass(item.state)">
+                      {{ containerStateLabel(item.state) }}
+                    </span>
+                  </label>
+                </div>
+                <div v-else class="container-empty">
+                  没有从 1Panel 获取到容器列表，可在下方手动填写容器名。
+                </div>
+
+                <div v-if="containersError" class="inline-warning">
+                  <AlertTriangle :size="16" />
+                  <span>{{ containersError }}</span>
+                </div>
+
+                <label v-if="manualInputVisible" class="field field--small">
+                  <span>手动容器名 <em>逗号分隔</em></span>
+                  <input
+                    v-model="manualContainers"
+                    type="text"
+                    placeholder="container-a, container-b"
+                    autocomplete="off"
+                    :disabled="saving"
+                  />
+                </label>
+
+                <span v-if="errors.containers" class="field-error">{{ errors.containers }}</span>
+              </div>
+            </fieldset>
+
+            <div v-if="serverError" class="form-error" role="alert">{{ serverError }}</div>
+          </div>
+
+          <footer class="modal-footer">
+            <button type="button" class="btn btn-secondary" :disabled="saving" @click="requestClose">
+              取消
+            </button>
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              <Loader2 v-if="saving" :size="17" class="spin" />
+              <Check v-else :size="17" />
+              <span>{{ editing ? '保存修改' : '添加标签' }}</span>
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import {
+  AlertTriangle,
+  Check,
+  Circle,
+  Globe2,
+  Loader2,
+  Server,
+  X,
+} from '@lucide/vue';
+import type { OnePanelContainerOption, Tag, TagInput } from '../types';
+import { isHttpUrl } from '../utils';
+import TagIcon from './TagIcon.vue';
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    editing?: Tag | null;
+    containers?: OnePanelContainerOption[];
+    containersLoading?: boolean;
+    containersError?: string | null;
+    saving?: boolean;
+    serverError?: string;
+  }>(),
+  {
+    editing: null,
+    containers: () => [],
+    containersLoading: false,
+    containersError: null,
+    saving: false,
+    serverError: '',
+  },
+);
+
+const emit = defineEmits<{
+  (event: 'close'): void;
+  (event: 'save', input: TagInput): void;
+}>();
+
+const form = reactive<TagInput>({
+  name: '',
+  iconUrl: '',
+  urlPrimary: '',
+  urlBackup: '',
+  statusMode: 'none',
+  containers: [],
+});
+const errors = reactive<Record<string, string>>({});
+const manualContainers = ref('');
+const nameInput = ref<HTMLInputElement | null>(null);
+let bodyWasLocked = false;
+let previousOverflow = '';
+
+const containerOptions = computed(() => {
+  const options = new Map<string, OnePanelContainerOption>();
+  for (const item of props.containers) {
+    options.set(item.name, item);
+  }
+  for (const name of form.containers) {
+    if (!options.has(name)) {
+      options.set(name, { name, state: 'unknown' });
+    }
+  }
+  return [...options.values()];
+});
+
+const manualInputVisible = computed(
+  () =>
+    !props.containersLoading &&
+    (Boolean(props.containersError) || props.containers.length === 0),
+);
+
+function resetForm(): void {
+  for (const key of Object.keys(errors)) {
+    delete errors[key];
+  }
+  manualContainers.value = '';
+
+  if (props.editing) {
+    form.name = props.editing.name;
+    form.iconUrl = props.editing.iconUrl;
+    form.urlPrimary = props.editing.urlPrimary;
+    form.urlBackup = props.editing.urlBackup;
+    form.statusMode = props.editing.statusMode;
+    form.containers = [...props.editing.containers];
+  } else {
+    form.name = '';
+    form.iconUrl = '';
+    form.urlPrimary = '';
+    form.urlBackup = '';
+    form.statusMode = 'none';
+    form.containers = [];
+  }
+}
+
+function validate(): boolean {
+  for (const key of Object.keys(errors)) {
+    delete errors[key];
+  }
+
+  if (!form.name.trim()) {
+    errors.name = '请输入标签名称';
+  } else if (form.name.trim().length > 80) {
+    errors.name = '名称不能超过 80 个字符';
+  }
+  if (form.iconUrl.trim() && !isHttpUrl(form.iconUrl.trim())) {
+    errors.iconUrl = '请输入 http:// 或 https:// 开头的图标地址';
+  }
+  if (!isHttpUrl(form.urlPrimary.trim())) {
+    errors.urlPrimary = '请输入 http:// 或 https:// 开头的主线路地址';
+  }
+  if (form.urlBackup.trim() && !isHttpUrl(form.urlBackup.trim())) {
+    errors.urlBackup = '请输入 http:// 或 https:// 开头的备用线路地址';
+  }
+  if (form.statusMode === 'onepanel' && collectContainers().length === 0) {
+    errors.containers = '至少选择一个容器，或手动填写容器名';
+  }
+
+  return Object.keys(errors).length === 0;
+}
+
+function parseManualContainers(): string[] {
+  return manualContainers.value
+    .split(/[,，\n]/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function collectContainers(): string[] {
+  return [...new Set([...form.containers, ...parseManualContainers()])];
+}
+
+function submit(): void {
+  if (props.saving || !validate()) {
+    return;
+  }
+
+  emit('save', {
+    name: form.name.trim(),
+    iconUrl: form.iconUrl.trim(),
+    urlPrimary: form.urlPrimary.trim(),
+    urlBackup: form.urlBackup.trim(),
+    statusMode: form.statusMode,
+    containers: form.statusMode === 'onepanel' ? collectContainers() : [],
+  });
+}
+
+function requestClose(): void {
+  if (!props.saving) {
+    emit('close');
+  }
+}
+
+function containerStateLabel(state: string): string {
+  switch (state) {
+    case 'running':
+      return '运行中';
+    case 'exited':
+      return '已停止';
+    case 'dead':
+      return '异常';
+    case 'paused':
+      return '已暂停';
+    case 'restarting':
+      return '重启中';
+    case 'created':
+      return '已创建';
+    case 'removing':
+      return '移除中';
+    case 'unknown':
+      return '未在列表';
+    default:
+      return state;
+  }
+}
+
+function containerStateClass(state: string): string {
+  if (state === 'running') {
+    return 'up';
+  }
+  if (['paused', 'restarting', 'created', 'removing'].includes(state)) {
+    return 'warn';
+  }
+  if (['exited', 'dead'].includes(state)) {
+    return 'down';
+  }
+  return 'unknown';
+}
+
+function lockBody(): void {
+  if (bodyWasLocked) {
+    return;
+  }
+  previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  bodyWasLocked = true;
+}
+
+function unlockBody(): void {
+  if (!bodyWasLocked) {
+    return;
+  }
+  document.body.style.overflow = previousOverflow;
+  bodyWasLocked = false;
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && props.open && !props.saving) {
+    requestClose();
+  }
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) {
+      resetForm();
+      lockBody();
+      void nextTick(() => nameInput.value?.focus());
+    } else {
+      unlockBody();
+    }
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  unlockBody();
+});
+</script>

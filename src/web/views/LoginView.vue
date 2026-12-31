@@ -1,0 +1,110 @@
+<template>
+  <div class="login-page">
+    <div class="login-orb login-orb--one" aria-hidden="true"></div>
+    <div class="login-orb login-orb--two" aria-hidden="true"></div>
+
+    <main class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark brand-mark--large" aria-hidden="true">
+          <Globe2 :size="30" :stroke-width="2.2" />
+        </div>
+        <span>TabDock</span>
+      </div>
+
+      <h1>登录到 TabDock</h1>
+      <p class="login-subtitle">一个入口，管理所有标签、线路与服务状态。</p>
+
+      <form class="login-form" @submit.prevent="submit">
+        <label class="field">
+          <span>用户名</span>
+          <input
+            v-model="username"
+            type="text"
+            name="username"
+            autocomplete="username"
+            placeholder="admin"
+            autofocus
+            :disabled="submitting"
+          />
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input
+            v-model="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            placeholder="输入访问密码"
+            :disabled="submitting"
+          />
+        </label>
+
+        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+
+        <button
+          type="submit"
+          class="btn btn-primary btn-block login-submit"
+          :disabled="submitting || !username || !password"
+        >
+          <Loader2 v-if="submitting" :size="18" class="spin" aria-hidden="true" />
+          <LogIn v-else :size="18" aria-hidden="true" />
+          <span>{{ submitting ? '正在登录…' : '登录' }}</span>
+        </button>
+      </form>
+
+      <div class="login-footnote">
+        <ShieldCheck :size="15" aria-hidden="true" />
+        <span>仅授权用户可访问 · 登录会话 7 天有效</span>
+      </div>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { Globe2, Loader2, LogIn, ShieldCheck } from '@lucide/vue';
+import { api, ApiError } from '../api';
+
+const route = useRoute();
+const username = ref('');
+const password = ref('');
+const submitting = ref(false);
+const error = ref('');
+
+const redirectTarget = computed(() => {
+  const value = route.query.redirect;
+  if (typeof value === 'string') {
+    try {
+      const url = new URL(value, window.location.origin);
+      if (url.origin === window.location.origin && !url.pathname.startsWith('/login')) {
+        return `${url.pathname}${url.search}${url.hash}`;
+      }
+    } catch {
+      // Fall through to the default destination.
+    }
+  }
+  return '/';
+});
+
+async function submit(): Promise<void> {
+  if (submitting.value || !username.value || !password.value) {
+    return;
+  }
+
+  submitting.value = true;
+  error.value = '';
+  try {
+    await api.login(username.value.trim(), password.value);
+    window.location.assign(redirectTarget.value);
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : '登录失败，请稍后重试';
+  } finally {
+    submitting.value = false;
+  }
+}
+
+onMounted(() => {
+  document.title = '登录 · TabDock';
+});
+</script>

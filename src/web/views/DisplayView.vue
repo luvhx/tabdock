@@ -1,0 +1,343 @@
+<template>
+  <div v-if="!bootstrap && !bootstrapError" class="page-loading page-loading--full">
+    <Loader2 :size="30" class="spin" />
+    <span>正在打开 TabDock…</span>
+  </div>
+
+  <div v-else-if="bootstrapError && !bootstrap" class="page-error page-error--full">
+    <AlertTriangle :size="28" />
+    <strong>面板加载失败</strong>
+    <span>{{ bootstrapError }}</span>
+    <button type="button" class="btn btn-primary btn-sm" @click="initialize">
+      <RefreshCw :size="15" />
+      重试
+    </button>
+  </div>
+
+  <div v-else class="display-shell">
+    <Sidebar
+      :panel-title="panelTitle"
+      :tabs="tabs"
+      :statuses="statusMap"
+      :active-tab-id="selectedTab?.id ?? null"
+      :user="user"
+      :mobile-open="mobileOpen"
+      @select="selectTab"
+      @close="mobileOpen = false"
+      @logout="logout"
+    />
+    <div v-if="mobileOpen" class="sidebar-backdrop" aria-hidden="true" @click="mobileOpen = false"></div>
+
+    <div class="display-main">
+      <header class="topbar">
+        <button
+          type="button"
+          class="icon-button mobile-only"
+          aria-label="打开侧边栏"
+          title="打开侧边栏"
+          @click="mobileOpen = true"
+        >
+          <Menu :size="20" />
+        </button>
+
+        <div class="topbar-title">
+          <span class="topbar-eyebrow">{{ selectedTab ? '标签页面' : '默认页面' }}</span>
+          <h1>{{ selectedTab?.name ?? '总览' }}</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <LineSwitch
+            :model-value="lineMode"
+            :disabled="lineSwitching"
+            @update:model-value="changeLineMode"
+          />
+          <button
+            type="button"
+            class="icon-button"
+            title="刷新状态"
+            aria-label="刷新状态"
+            :disabled="statusRefreshing"
+            @click="refreshStatus"
+          >
+            <RefreshCw :size="18" :class="{ spin: statusRefreshing }" />
+          </button>
+        </div>
+      </header>
+
+      <div v-if="statusError || actionError" class="display-alerts" aria-live="polite">
+        <div v-if="statusError" class="notice notice-warning">
+          <AlertTriangle :size="18" />
+          <div>
+            <strong>状态刷新失败</strong>
+            <span>{{ statusError }}</span>
+          </div>
+        </div>
+        <div v-if="actionError" class="notice notice-danger">
+          <AlertTriangle :size="18" />
+          <div>
+            <strong>操作失败</strong>
+            <span>{{ actionError }}</span>
+          </div>
+        </div>
+      </div>
+
+      <main class="content" :class="{ 'content--frame': Boolean(selectedTab) }">
+        <OverviewDashboard
+          v-if="!selectedTab"
+          :tabs="tabs"
+          :statuses="statusMap"
+          :system="systemSnapshot"
+          :containers="containersSnapshot"
+          :line-mode="lineMode"
+          @open-tab="selectTab"
+        />
+
+        <div v-else class="tag-stage">
+          <TagFrame
+            v-for="tag in loadedTags"
+            v-show="selectedTab?.id === tag.id"
+            :key="tag.id"
+            :tag="tag"
+            :line-mode="lineMode"
+            :status="statusMap[tag.id]"
+          />
+        </div>
+      </main>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { AlertTriangle, Loader2, Menu, RefreshCw } from '@lucide/vue';
+import { api, ApiError } from '../api';
+import type {
+  BootstrapResponse,
+  ContainerSourceSnapshot,
+  LineMode,
+  StatusResponse,
+  SystemSnapshot,
+  Tag,
+  TagStatus,
+} from '../types';
+import LineSwitch from '../components/LineSwitch.vue';
+import OverviewDashboard from '../components/OverviewDashboard.vue';
+import Sidebar from '../components/Sidebar.vue';
+import TagFrame from '../components/TagFrame.vue';
+
+const bootstrap = ref<BootstrapResponse | null>(null);
+const status = ref<StatusResponse | null>(null);
+const selectedId = ref<string | null>(null);
+const loadedIds = ref<string[]>([]);
+const mobileOpen = ref(false);
+const statusRefreshing = ref(false);
+const lineSwitching = ref(false);
+const bootstrapError = ref('');
+const statusError = ref('');
+const actionError = ref('');
+let statusTimer: number | undefined;
+
+const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
+const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
+const user = computed(() => bootstrap.value?.user ?? '');
+const lineMode = computed<LineMode>(
+  () => status.value?.lineMode ?? bootstrap.value?.settings.lineMode ?? 'primary',
+);
+
+const selectedTab = computed<Tag | null>(
+  () => tabs.value.find((tag) => tag.id === selectedId.value) ?? null,
+);
+const loadedTags = computed<Tag[]>(() =>
+  loadedIds.value
+    .map((id) => tabs.value.find((tag) => tag.id === id))
+    .filter((tag): tag is Tag => Boolean(tag)),
+);
+
+const statusMap = computed<Record<string, TagStatus>>(() =>
+  Object.fromEntries((status.value?.tags ?? []).map((tagStatus) => [tagStatus.id, tagStatus])),
+);
+
+const systemSnapshot = computed<SystemSnapshot>(
+  () =>
+    status.value?.system ?? {
+      configured: false,
+      ok: false,
+      stale: false,
+      error: null,
+      updatedAt: null,
+      host: null,
+      metrics: null,
+    },
+);
+
+const containersSnapshot = computed<ContainerSourceSnapshot>(
+  () =>
+    status.value?.containers ?? {
+      configured: false,
+      ok: false,
+      stale: false,
+      error: null,
+      updatedAt: null,
+      total: 0,
+      running: 0,
+    },
+);
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  return error instanceof Error ? error.message : '未知错误';
+}
+
+function parseTabFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get('tab');
+}
+
+function syncSelectionFromUrl(): void {
+  const requestedId = parseTabFromUrl();
+  if (requestedId && tabs.value.some((tag) => tag.id === requestedId)) {
+    selectedId.value = requestedId;
+    if (!loadedIds.value.includes(requestedId)) {
+      loadedIds.value = [...loadedIds.value, requestedId];
+    }
+  } else {
+    selectedId.value = null;
+  }
+}
+
+function writeTabToUrl(id: string | null): void {
+  const url = new URL(window.location.href);
+  if (id) {
+    url.searchParams.set('tab', id);
+  } else {
+    url.searchParams.delete('tab');
+  }
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+function selectTab(id: string | null): void {
+  if (id) {
+    if (!tabs.value.some((tag) => tag.id === id)) {
+      return;
+    }
+    if (!loadedIds.value.includes(id)) {
+      loadedIds.value = [...loadedIds.value, id];
+    }
+    selectedId.value = id;
+  } else {
+    selectedId.value = null;
+  }
+  writeTabToUrl(selectedId.value);
+  mobileOpen.value = false;
+}
+
+async function refreshStatus(): Promise<void> {
+  if (statusRefreshing.value) {
+    return;
+  }
+  statusRefreshing.value = true;
+  try {
+    status.value = await api.getStatus();
+    statusError.value = '';
+  } catch (caught) {
+    statusError.value = errorMessage(caught);
+  } finally {
+    statusRefreshing.value = false;
+  }
+}
+
+async function initialize(): Promise<void> {
+  bootstrapError.value = '';
+  actionError.value = '';
+  try {
+    const response = await api.getBootstrap();
+    bootstrap.value = response;
+    document.title = `${response.panelTitle} · 总览`;
+    syncSelectionFromUrl();
+    await refreshStatus();
+    startPolling();
+  } catch (caught) {
+    bootstrapError.value = errorMessage(caught);
+  }
+}
+
+function startPolling(): void {
+  if (statusTimer !== undefined) {
+    window.clearInterval(statusTimer);
+  }
+  statusTimer = window.setInterval(() => {
+    if (!document.hidden && !statusRefreshing.value) {
+      void refreshStatus();
+    }
+  }, 5000);
+}
+
+async function changeLineMode(next: LineMode): Promise<void> {
+  if (lineSwitching.value || next === lineMode.value) {
+    return;
+  }
+  lineSwitching.value = true;
+  actionError.value = '';
+  try {
+    const response = await api.setLineMode(next);
+    if (bootstrap.value) {
+      bootstrap.value = {
+        ...bootstrap.value,
+        settings: { lineMode: response.lineMode },
+      };
+    }
+    if (status.value) {
+      status.value = { ...status.value, lineMode: response.lineMode };
+    }
+    await refreshStatus();
+  } catch (caught) {
+    actionError.value = errorMessage(caught);
+  } finally {
+    lineSwitching.value = false;
+  }
+}
+
+async function logout(): Promise<void> {
+  actionError.value = '';
+  try {
+    await api.logout();
+    window.location.assign('/login');
+  } catch (caught) {
+    actionError.value = errorMessage(caught);
+  }
+}
+
+function handlePopState(): void {
+  syncSelectionFromUrl();
+}
+
+function handleVisibilityChange(): void {
+  if (!document.hidden) {
+    void refreshStatus();
+  }
+}
+
+watch(
+  [() => bootstrap.value?.panelTitle, selectedTab],
+  ([title, tag]) => {
+    const panelTitleValue = title ?? 'TabDock';
+    document.title = tag ? `${tag.name} · ${panelTitleValue}` : `${panelTitleValue} · 总览`;
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  void initialize();
+  window.addEventListener('popstate', handlePopState);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  if (statusTimer !== undefined) {
+    window.clearInterval(statusTimer);
+  }
+  window.removeEventListener('popstate', handlePopState);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+});
+</script>

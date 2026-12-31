@@ -1,0 +1,28 @@
+services:
+  panel:
+    build: .
+    image: ghcr.io/luvhx/tabdock:${TABDOCK_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # 默认只绑定回环地址，由同一台服务器上的 HTTPS 反向代理对外提供服务。
+      - "${PANEL_BIND_IP:-127.0.0.1}:${PANEL_PORT:-8090}:8090"
+    extra_hosts:
+      # 让面板容器可以通过 host.docker.internal 访问同一台宿主机上的 1Panel。
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - panel-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8090"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  panel-data:

@@ -1,0 +1,156 @@
+import type {
+  AuthResponse,
+  BootstrapResponse,
+  ContainerOptionsResponse,
+  LineMode,
+  StatusResponse,
+  Tag,
+  TagInput,
+} from './types';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+let csrfToken = '';
+
+export function setCsrfToken(token: string): void {
+  csrfToken = token;
+}
+
+export function getCsrfToken(): string {
+  return csrfToken;
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  skipAuthRedirect?: boolean;
+  withCsrf?: boolean;
+}
+
+function redirectToLogin(): void {
+  if (window.location.pathname === '/login') {
+    return;
+  }
+  const redirect = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`);
+}
+
+async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (method !== 'GET' && options.withCsrf !== false && csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError('无法连接服务器，请检查网络后重试', 0);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
+        ? payload.error
+        : `请求失败（HTTP ${response.status}）`;
+
+    if (response.status === 401 && !options.skipAuthRedirect) {
+      redirectToLogin();
+    }
+    throw new ApiError(message, response.status);
+  }
+
+  return payload as T;
+}
+
+export const api = {
+  async login(username: string, password: string): Promise<AuthResponse> {
+    const response = await apiFetch<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: { username, password },
+      skipAuthRedirect: true,
+      withCsrf: false,
+    });
+    setCsrfToken(response.csrfToken);
+    return response;
+  },
+
+  async logout(): Promise<void> {
+    await apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+    setCsrfToken('');
+  },
+
+  async getBootstrap(): Promise<BootstrapResponse> {
+    const response = await apiFetch<BootstrapResponse>('/api/bootstrap');
+    setCsrfToken(response.csrfToken);
+    return response;
+  },
+
+  async getStatus(): Promise<StatusResponse> {
+    return apiFetch<StatusResponse>('/api/status');
+  },
+
+  async setLineMode(lineMode: LineMode): Promise<{ lineMode: LineMode }> {
+    return apiFetch<{ lineMode: LineMode }>('/api/settings/line-mode', {
+      method: 'PATCH',
+      body: { lineMode },
+    });
+  },
+
+  async getContainers(): Promise<ContainerOptionsResponse> {
+    return apiFetch<ContainerOptionsResponse>('/api/admin/containers');
+  },
+
+  async createTab(input: TagInput): Promise<Tag> {
+    return apiFetch<Tag>('/api/admin/tabs', { method: 'POST', body: input });
+  },
+
+  async updateTab(id: string, input: TagInput): Promise<Tag> {
+    return apiFetch<Tag>(`/api/admin/tabs/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: input,
+    });
+  },
+
+  async deleteTab(id: string): Promise<void> {
+    await apiFetch<void>(`/api/admin/tabs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async reorderTabs(ids: string[]): Promise<{ tabs: Tag[] }> {
+    return apiFetch<{ tabs: Tag[] }>('/api/admin/tabs/reorder', {
+      method: 'POST',
+      body: { ids },
+    });
+  },
+};
