@@ -71,6 +71,20 @@
                 <span class="appearance-label">深色</span>
               </button>
             </div>
+            <div class="theme-switch-row">
+              <span class="theme-switch-label">全局毛玻璃</span>
+              <button
+                type="button"
+                class="theme-switch"
+                :class="{ active: theme.glass }"
+                role="switch"
+                :aria-checked="theme.glass"
+                aria-label="全局毛玻璃"
+                @click="setGlass(!theme.glass)"
+              >
+                <span class="theme-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
           </section>
 
           <section class="theme-section">
@@ -197,7 +211,8 @@ import {
 } from '@lucide/vue';
 import { useTheme } from '../theme';
 
-const { theme, presets, setMode, setPreset, setCustomAccent, setBackground, resetTheme } = useTheme();
+const { theme, presets, setMode, setPreset, setCustomAccent, setBackground, setGlass, resetTheme } =
+  useTheme();
 const open = ref(false);
 const dialog = ref<HTMLElement | null>(null);
 const backgroundInput = ref('');

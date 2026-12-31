@@ -4,6 +4,7 @@
     var theme = null;
     var vars = {};
     var customBackground = false;
+    var glass = true;
     var cachedRaw = localStorage.getItem('tabdock.theme.applied.v1');
     var preferenceRaw = localStorage.getItem('tabdock.theme.v1');
 
@@ -14,6 +15,9 @@
         vars = cached.vars || {};
         customBackground = cached.customBackground === true;
       }
+      if (cached && typeof cached.glass === 'boolean') {
+        glass = cached.glass;
+      }
     }
 
     if (!theme) {
@@ -22,6 +26,9 @@
         var preference = JSON.parse(preferenceRaw);
         if (preference && (preference.mode === 'light' || preference.mode === 'dark')) {
           mode = preference.mode;
+        }
+        if (preference && typeof preference.glass === 'boolean') {
+          glass = preference.glass;
         }
       }
       if (mode === 'auto') {
@@ -37,6 +44,9 @@
     if (!customBackground && preferenceRaw) {
       var savedPreference = JSON.parse(preferenceRaw);
       var savedBackground = savedPreference && savedPreference.backgroundUrl;
+      if (savedPreference && typeof savedPreference.glass === 'boolean') {
+        glass = savedPreference.glass;
+      }
       if (
         typeof savedBackground === 'string' &&
         savedBackground.length <= 2048 &&
@@ -49,6 +59,7 @@
     }
 
     root.dataset.theme = theme;
+    root.dataset.glass = glass ? 'true' : 'false';
     root.style.colorScheme = theme;
     if (customBackground) {
       root.dataset.customBackground = 'true';

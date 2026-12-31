@@ -18,6 +18,7 @@ export interface ThemePreferences {
   accent: string;
   accent2: string;
   backgroundUrl: string;
+  glass: boolean;
 }
 
 export const THEME_STORAGE_KEY = 'tabdock.theme.v1';
@@ -37,6 +38,7 @@ const state = reactive<ThemePreferences>({
   accent: DEFAULT_ACCENT,
   accent2: DEFAULT_ACCENT_2,
   backgroundUrl: '',
+  glass: true,
 });
 
 let initialized = false;
@@ -62,6 +64,7 @@ function loadPreferences(): void {
     state.backgroundUrl =
       normalizeBackgroundUrl(typeof parsed.backgroundUrl === 'string' ? parsed.backgroundUrl : '') ??
       '';
+    state.glass = typeof parsed.glass === 'boolean' ? parsed.glass : true;
     if (migrated) {
       persist();
     }
@@ -79,6 +82,7 @@ function persist(): void {
         accent: state.accent,
         accent2: state.accent2,
         backgroundUrl: state.backgroundUrl,
+        glass: state.glass,
       }),
     );
   } catch {
@@ -112,6 +116,7 @@ function applyTheme(): void {
   };
 
   root.dataset.theme = theme;
+  root.dataset.glass = state.glass ? 'true' : 'false';
   root.style.colorScheme = theme;
   if (state.backgroundUrl) {
     root.dataset.customBackground = 'true';
@@ -134,6 +139,7 @@ function applyTheme(): void {
         theme,
         vars,
         customBackground: Boolean(state.backgroundUrl),
+        glass: state.glass,
       }),
     );
   } catch {
@@ -222,6 +228,7 @@ export function resetTheme(): void {
     state.accent = DEFAULT_ACCENT;
     state.accent2 = DEFAULT_ACCENT_2;
     state.backgroundUrl = '';
+    state.glass = true;
     persist();
     applyTheme();
   });
@@ -244,6 +251,14 @@ export function normalizeBackgroundUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function setGlassEnabled(enabled: boolean): void {
+  applyWithMotion(() => {
+    state.glass = enabled;
+    persist();
+    applyTheme();
+  });
 }
 
 export function backgroundImageCss(url: string): string {
@@ -269,6 +284,7 @@ export function useTheme() {
     setPreset: applyAccentPreset,
     setCustomAccent,
     setBackground: setCustomBackground,
+    setGlass: setGlassEnabled,
     resetTheme,
   };
 }
