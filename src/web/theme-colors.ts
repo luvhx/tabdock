@@ -14,6 +14,7 @@ export const ACCENT_PRESETS: AccentPreset[] = [
   { id: 'amber', name: '琥珀', accent: '#fbbf24', accent2: '#fb7185' },
   { id: 'rose', name: '玫瑰', accent: '#fb7185', accent2: '#a78bfa' },
   { id: 'blue', name: '海蓝', accent: '#60a5fa', accent2: '#818cf8' },
+  { id: 'sakura', name: '樱花', accent: '#f9a8d4', accent2: '#f472b6' },
 ];
 
 export const DEFAULT_ACCENT = ACCENT_PRESETS[0]?.accent ?? '#22d3ee';

@@ -63,4 +63,13 @@ describe('theme color utilities', () => {
       }
     }
   });
+
+  it('includes the sakura preset', () => {
+    expect(ACCENT_PRESETS).toContainEqual({
+      id: 'sakura',
+      name: '樱花',
+      accent: '#f9a8d4',
+      accent2: '#f472b6',
+    });
+  });
 });
