@@ -53,11 +53,9 @@
         </button>
 
         <div v-if="selectedTab" class="topbar-title">
-          <span class="topbar-eyebrow">{{ selectedTab.group || '标签页面' }}</span>
           <h1 :title="selectedTab.name">{{ selectedTab.name }}</h1>
         </div>
         <div v-else class="topbar-title">
-          <span class="topbar-eyebrow">默认页面</span>
           <h1>总览</h1>
         </div>
 

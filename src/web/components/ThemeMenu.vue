@@ -24,7 +24,6 @@
       >
         <header class="modal-header">
           <div>
-            <p class="eyebrow">APPEARANCE</p>
             <h2 id="theme-modal-title">外观与主题</h2>
           </div>
           <button type="button" class="icon-button" title="关闭" aria-label="关闭" @click="close">
@@ -36,7 +35,6 @@
           <section class="theme-section">
             <div class="theme-section-head">
               <h3>外观</h3>
-              <span>跟随系统时会在系统切换时自动更新</span>
             </div>
             <div class="appearance-grid" role="radiogroup" aria-label="外观模式">
               <button
@@ -49,7 +47,6 @@
               >
                 <Monitor :size="19" />
                 <span class="appearance-label">跟随系统</span>
-                <span class="appearance-description">随系统外观自动切换</span>
               </button>
               <button
                 type="button"
@@ -61,7 +58,6 @@
               >
                 <Sun :size="19" />
                 <span class="appearance-label">浅色</span>
-                <span class="appearance-description">明亮清爽的外观</span>
               </button>
               <button
                 type="button"
@@ -73,7 +69,6 @@
               >
                 <Moon :size="19" />
                 <span class="appearance-label">深色</span>
-                <span class="appearance-description">低亮度、高对比</span>
               </button>
             </div>
           </section>
@@ -81,7 +76,6 @@
           <section class="theme-section">
             <div class="theme-section-head">
               <h3>主题色</h3>
-              <span>用于按钮、高亮和强调色</span>
             </div>
             <div class="accent-swatches" role="radiogroup" aria-label="主题色">
               <button
@@ -122,7 +116,6 @@
           <section class="theme-section">
             <div class="theme-section-head">
               <h3>背景图片</h3>
-              <span>输入图片 URL，由浏览器直接加载</span>
             </div>
             <form class="background-form" @submit.prevent="applyBackground">
               <label class="background-url-field">
@@ -174,7 +167,6 @@
             </div>
           </div>
 
-          <p class="theme-note">外观、主题色和背景保存在当前浏览器，不会同步到其他设备。</p>
         </div>
 
         <footer class="modal-footer">

@@ -15,7 +15,6 @@
       </div>
 
       <h1>登录到 TabDock</h1>
-      <p class="login-subtitle">一个入口，管理所有标签、线路与服务状态。</p>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
@@ -55,10 +54,6 @@
         </button>
       </form>
 
-      <div class="login-footnote">
-        <ShieldCheck :size="15" aria-hidden="true" />
-        <span>仅授权用户可访问 · 登录会话 7 天有效</span>
-      </div>
     </main>
   </div>
 </template>
@@ -66,7 +61,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Loader2, LogIn, ShieldCheck } from '@lucide/vue';
+import { Loader2, LogIn } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import ThemeMenu from '../components/ThemeMenu.vue';
 

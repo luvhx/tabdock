@@ -7,7 +7,6 @@
         </div>
         <div class="brand-copy">
           <strong>{{ panelTitle }}</strong>
-          <span>标签管理</span>
         </div>
       </div>
       <div class="admin-topbar-actions">
@@ -45,9 +44,7 @@
       <template v-else>
         <div class="admin-heading">
           <div>
-            <p class="eyebrow">ADMIN</p>
             <h1>标签管理</h1>
-            <p>添加、编辑、分组和排序标签；状态来源按标签选择一种。展示页和管理页共用同一个登录状态。</p>
           </div>
           <button type="button" class="btn btn-primary" @click="openCreate">
             <Plus :size="17" />

@@ -6,7 +6,6 @@
       </div>
       <div class="brand-copy">
         <strong>{{ panelTitle }}</strong>
-        <span>标签导航面板</span>
       </div>
       <button type="button" class="icon-button sidebar-close" aria-label="关闭侧边栏" @click="$emit('close')">
         <X :size="18" />
@@ -74,7 +73,6 @@
         <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
         <div class="side-user-copy">
           <strong>{{ user }}</strong>
-          <span>已登录</span>
         </div>
         <button type="button" class="icon-button" title="退出登录" aria-label="退出登录" @click="$emit('logout')">
           <LogOut :size="18" />

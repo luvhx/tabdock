@@ -1,6 +1,5 @@
 <template>
   <div class="line-switch" role="group" aria-label="线路切换">
-    <span class="line-switch-label">线路</span>
     <div class="line-switch-buttons">
       <button
         type="button"

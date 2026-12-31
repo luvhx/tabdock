@@ -2,12 +2,7 @@
   <section class="overview" aria-labelledby="overview-title">
     <div class="overview-head">
       <div>
-        <p class="eyebrow">HOST OVERVIEW</p>
         <h2 id="overview-title" class="overview-title">系统总览</h2>
-        <p class="overview-subtitle">
-          来自 1Panel 的主机状态，以及所有标签的快捷入口。当前线路：
-          {{ lineMode === 'backup' ? '备用线路' : '主线路' }}。
-        </p>
       </div>
       <div class="overview-head-side">
         <div class="source-chip" :class="sourceClass">
@@ -106,7 +101,6 @@
           <span class="metric-label">运行时间</span>
         </div>
         <div class="metric-value metric-value--text">{{ formatUptime(metrics?.uptimeSeconds) }}</div>
-        <div class="uptime-note">主机持续在线</div>
         <div class="metric-foot">
           {{ metrics?.bootTime ? `启动于 ${metrics.bootTime}` : '启动时间未知' }}
         </div>
@@ -163,7 +157,6 @@
     <section class="shortcut-section" aria-labelledby="shortcut-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">QUICK ACCESS</p>
           <h3 id="shortcut-title">标签快捷方式</h3>
         </div>
         <span class="section-count">{{ tabs.length }} 个标签</span>

@@ -198,15 +198,6 @@ p {
   border-radius: 999px;
 }
 
-.eyebrow {
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-  color: var(--accent);
-  opacity: 0.82;
-}
-
 .muted {
   color: var(--muted);
 }
@@ -378,12 +369,6 @@ p {
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.brand-copy span {
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.02em;
 }
 
 .avatar {
@@ -776,35 +761,17 @@ p {
   line-height: 1.15;
 }
 
-.login-subtitle {
-  margin-top: 11px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 .login-form {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-top: 26px;
+  margin-top: 30px;
 }
 
 .login-submit {
   min-height: 46px;
   margin-top: 6px;
   font-size: 14px;
-}
-
-.login-footnote {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 24px;
-  padding-top: 17px;
-  color: var(--muted-2);
-  font-size: 11px;
-  border-top: 1px solid var(--border);
 }
 
 /* Display shell */
@@ -1022,11 +989,6 @@ p {
   white-space: nowrap;
 }
 
-.side-user-copy span {
-  color: var(--muted-2);
-  font-size: 11px;
-}
-
 .display-main {
   display: flex;
   flex-direction: column;
@@ -1050,19 +1012,6 @@ p {
 .topbar-title {
   flex: 1;
   min-width: 0;
-}
-
-.topbar-eyebrow {
-  display: block;
-  margin-bottom: 2px;
-  overflow: hidden;
-  color: var(--muted-2);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .topbar-title h1 {
@@ -1100,12 +1049,6 @@ p {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-
-.line-switch-label {
-  color: var(--muted-2);
-  font-size: 11px;
-  font-weight: 600;
 }
 
 .line-switch-buttons {
@@ -1194,26 +1137,17 @@ p {
 
 .overview-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
 
 .overview-title {
-  margin-top: 5px;
   color: var(--text);
   font-size: 28px;
   font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.15;
-}
-
-.overview-subtitle {
-  max-width: 760px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
 }
 
 .overview-head-side {
@@ -1471,12 +1405,6 @@ p {
   font-weight: 700;
 }
 
-.uptime-note {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .network-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1622,13 +1550,12 @@ p {
 
 .section-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
 .section-heading h3 {
-  margin-top: 4px;
   color: var(--text);
   font-size: 20px;
   letter-spacing: -0.02em;
@@ -1874,14 +1801,13 @@ p {
 
 .admin-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 20px;
 }
 
 .admin-heading h1 {
-  margin-top: 5px;
   color: var(--text);
   font-size: 30px;
   font-weight: 750;
@@ -1889,17 +1815,8 @@ p {
   line-height: 1.15;
 }
 
-.admin-heading p:not(.eyebrow) {
-  max-width: 760px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 .admin-heading .btn {
   flex: 0 0 auto;
-  margin-top: 6px;
 }
 
 .admin-source-panel {
@@ -2212,7 +2129,6 @@ p {
 }
 
 .modal-header h2 {
-  margin-top: 4px;
   color: var(--text);
   font-size: 22px;
   font-weight: 700;
@@ -2589,6 +2505,7 @@ p {
   }
 
   .admin-heading {
+    align-items: flex-start;
     flex-direction: column;
     gap: 14px;
   }
@@ -2620,6 +2537,7 @@ p {
   }
 
   .overview-head {
+    align-items: flex-start;
     flex-direction: column;
     gap: 12px;
   }
@@ -2659,7 +2577,6 @@ p {
     gap: 6px;
   }
 
-  .line-switch-label,
   .line-switch-full {
     display: none;
   }
@@ -2767,10 +2684,6 @@ p {
     align-self: flex-start;
   }
 
-  .topbar-eyebrow {
-    display: none;
-  }
-
   .topbar-title h1 {
     font-size: 16px;
   }
@@ -2811,11 +2724,6 @@ p {
   font-weight: 650;
 }
 
-.theme-section-head span {
-  color: var(--muted-2);
-  font-size: 11px;
-}
-
 .appearance-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2827,7 +2735,7 @@ p {
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
-  min-height: 112px;
+  min-height: 76px;
   padding: 14px;
   color: var(--muted);
   text-align: left;
@@ -2863,12 +2771,6 @@ p {
   color: var(--text);
   font-size: 13px;
   font-weight: 650;
-}
-
-.appearance-description {
-  color: var(--muted-2);
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 .accent-swatches {
@@ -3099,12 +3001,6 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.theme-note {
-  color: var(--muted-2);
-  font-size: 11px;
-  line-height: 1.6;
 }
 
 /* Collapsible sidebar rail */

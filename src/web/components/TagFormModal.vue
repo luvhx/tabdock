@@ -5,7 +5,6 @@
         <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-form-title">
         <header class="modal-header">
           <div>
-            <p class="eyebrow">TAG CONFIGURATION</p>
             <h2 id="tag-form-title">{{ editing ? '编辑标签' : '添加标签' }}</h2>
           </div>
           <button
@@ -66,7 +65,6 @@
                 <datalist id="tag-group-options">
                   <option v-for="group in groups" :key="group" :value="group"></option>
                 </datalist>
-                <span class="field-hint">可输入新的组名，或从已有分组中选择。</span>
                 <span v-if="errors.group" class="field-error">{{ errors.group }}</span>
               </label>
 
@@ -99,7 +97,6 @@
             <fieldset class="status-mode-group">
               <legend>
                 状态来源
-                <span>每个标签单选一种</span>
               </legend>
 
               <div class="radio-grid">
