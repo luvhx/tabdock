@@ -16,6 +16,7 @@ export interface ThemePreferences {
   mode: ThemeMode;
   accent: string;
   accent2: string;
+  backgroundUrl: string;
 }
 
 export const THEME_STORAGE_KEY = 'tabdock.theme.v1';
@@ -30,6 +31,7 @@ const state = reactive<ThemePreferences>({
   mode: 'auto',
   accent: DEFAULT_ACCENT,
   accent2: DEFAULT_ACCENT_2,
+  backgroundUrl: '',
 });
 
 let initialized = false;
@@ -49,6 +51,9 @@ function loadPreferences(): void {
     state.mode = parsed.mode === 'light' || parsed.mode === 'dark' ? parsed.mode : 'auto';
     state.accent = normalizeHexColor(parsed.accent) ?? DEFAULT_ACCENT;
     state.accent2 = normalizeHexColor(parsed.accent2) ?? deriveCompanionAccent(state.accent);
+    state.backgroundUrl =
+      normalizeBackgroundUrl(typeof parsed.backgroundUrl === 'string' ? parsed.backgroundUrl : '') ??
+      '';
   } catch {
     // Ignore unavailable or malformed local preferences.
   }
@@ -58,7 +63,12 @@ function persist(): void {
   try {
     window.localStorage.setItem(
       THEME_STORAGE_KEY,
-      JSON.stringify({ mode: state.mode, accent: state.accent, accent2: state.accent2 }),
+      JSON.stringify({
+        mode: state.mode,
+        accent: state.accent,
+        accent2: state.accent2,
+        backgroundUrl: state.backgroundUrl,
+      }),
     );
   } catch {
     // Private browsing or quota errors should not break the UI.
@@ -87,10 +97,16 @@ function applyTheme(): void {
     '--accent-rgb': colors.accentRgb,
     '--accent-2-rgb': colors.accent2Rgb,
     '--accent-ink': colors.accentInk,
+    '--custom-bg-image': backgroundImageCss(state.backgroundUrl),
   };
 
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
+  if (state.backgroundUrl) {
+    root.dataset.customBackground = 'true';
+  } else {
+    delete root.dataset.customBackground;
+  }
   for (const [name, value] of Object.entries(vars)) {
     root.style.setProperty(name, value);
   }
@@ -101,7 +117,14 @@ function applyTheme(): void {
   }
 
   try {
-    window.localStorage.setItem(APPLIED_THEME_CACHE_KEY, JSON.stringify({ theme, vars }));
+    window.localStorage.setItem(
+      APPLIED_THEME_CACHE_KEY,
+      JSON.stringify({
+        theme,
+        vars,
+        customBackground: Boolean(state.backgroundUrl),
+      }),
+    );
   } catch {
     // The cache is only an anti-flash optimization.
   }
@@ -166,8 +189,43 @@ export function resetTheme(): void {
   state.mode = 'auto';
   state.accent = DEFAULT_ACCENT;
   state.accent2 = DEFAULT_ACCENT_2;
+  state.backgroundUrl = '';
   persist();
   applyTheme();
+}
+
+export function normalizeBackgroundUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (trimmed.length > 2048) {
+    return null;
+  }
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return null;
+    }
+    return url.href.length <= 2048 ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function backgroundImageCss(url: string): string {
+  return url ? `url(${JSON.stringify(url)}) center / cover no-repeat` : 'none';
+}
+
+export function setCustomBackground(value: string): string | null {
+  const url = normalizeBackgroundUrl(value);
+  if (url === null) {
+    return '请输入有效的 http:// 或 https:// 图片地址（不超过 2048 个字符）';
+  }
+  state.backgroundUrl = url;
+  persist();
+  applyTheme();
+  return null;
 }
 
 export function useTheme() {
@@ -177,6 +235,7 @@ export function useTheme() {
     setMode: setThemeMode,
     setPreset: applyAccentPreset,
     setCustomAccent,
+    setBackground: setCustomBackground,
     resetTheme,
   };
 }

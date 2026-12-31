@@ -3,19 +3,21 @@
     var root = document.documentElement;
     var theme = null;
     var vars = {};
+    var customBackground = false;
     var cachedRaw = localStorage.getItem('tabdock.theme.applied.v1');
+    var preferenceRaw = localStorage.getItem('tabdock.theme.v1');
 
     if (cachedRaw) {
       var cached = JSON.parse(cachedRaw);
       if (cached && (cached.theme === 'light' || cached.theme === 'dark')) {
         theme = cached.theme;
         vars = cached.vars || {};
+        customBackground = cached.customBackground === true;
       }
     }
 
     if (!theme) {
       var mode = 'auto';
-      var preferenceRaw = localStorage.getItem('tabdock.theme.v1');
       if (preferenceRaw) {
         var preference = JSON.parse(preferenceRaw);
         if (preference && (preference.mode === 'light' || preference.mode === 'dark')) {
@@ -32,8 +34,25 @@
       theme = mode;
     }
 
+    if (!customBackground && preferenceRaw) {
+      var savedPreference = JSON.parse(preferenceRaw);
+      var savedBackground = savedPreference && savedPreference.backgroundUrl;
+      if (
+        typeof savedBackground === 'string' &&
+        savedBackground.length <= 2048 &&
+        /^https?:\/\//i.test(savedBackground)
+      ) {
+        customBackground = true;
+        vars['--custom-bg-image'] =
+          'url(' + JSON.stringify(savedBackground) + ') center / cover no-repeat';
+      }
+    }
+
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
+    if (customBackground) {
+      root.dataset.customBackground = 'true';
+    }
     Object.keys(vars).forEach(function (name) {
       if (name.indexOf('--') === 0 && typeof vars[name] === 'string') {
         root.style.setProperty(name, vars[name]);

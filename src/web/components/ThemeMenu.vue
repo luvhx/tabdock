@@ -118,6 +118,46 @@
             </label>
           </section>
 
+          <section class="theme-section">
+            <div class="theme-section-head">
+              <h3>背景图片</h3>
+              <span>输入图片 URL，由浏览器直接加载</span>
+            </div>
+            <form class="background-form" @submit.prevent="applyBackground">
+              <label class="background-url-field">
+                <ImageIcon :size="16" aria-hidden="true" />
+                <input
+                  v-model="backgroundInput"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="2048"
+                  placeholder="https://example.com/background.jpg"
+                  aria-label="背景图片 URL"
+                />
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">应用</button>
+              <button
+                v-if="theme.backgroundUrl"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                @click="clearBackground"
+              >
+                <Trash2 :size="14" />
+                清除
+              </button>
+            </form>
+            <p v-if="backgroundError" class="form-error" role="alert">{{ backgroundError }}</p>
+            <div v-if="theme.backgroundUrl" class="background-preview">
+              <div class="background-preview-image" :style="backgroundPreviewStyle" aria-hidden="true"></div>
+              <div class="background-preview-copy">
+                <span>当前背景</span>
+                <code>{{ theme.backgroundUrl }}</code>
+              </div>
+            </div>
+          </section>
+
           <div class="theme-preview">
             <span class="theme-preview-label">实时预览</span>
             <div class="theme-preview-row">
@@ -133,11 +173,11 @@
             </div>
           </div>
 
-          <p class="theme-note">外观与主题色保存在当前浏览器，不会同步到其他设备。</p>
+          <p class="theme-note">外观、主题色和背景保存在当前浏览器，不会同步到其他设备。</p>
         </div>
 
         <footer class="modal-footer">
-          <button type="button" class="btn btn-secondary" @click="resetTheme">
+          <button type="button" class="btn btn-secondary" @click="handleResetTheme">
             <RotateCcw :size="15" />
             恢复默认
           </button>
@@ -150,12 +190,24 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Check, Monitor, Moon, Palette, RotateCcw, Sun, X } from '@lucide/vue';
+import {
+  Check,
+  Image as ImageIcon,
+  Monitor,
+  Moon,
+  Palette,
+  RotateCcw,
+  Sun,
+  Trash2,
+  X,
+} from '@lucide/vue';
 import { useTheme } from '../theme';
 
-const { theme, presets, setMode, setPreset, setCustomAccent, resetTheme } = useTheme();
+const { theme, presets, setMode, setPreset, setCustomAccent, setBackground, resetTheme } = useTheme();
 const open = ref(false);
 const dialog = ref<HTMLElement | null>(null);
+const backgroundInput = ref('');
+const backgroundError = ref('');
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -166,6 +218,9 @@ const activePresetId = computed(
         preset.accent.toLowerCase() === theme.accent.toLowerCase() &&
         preset.accent2.toLowerCase() === theme.accent2.toLowerCase(),
     )?.id ?? null,
+);
+const backgroundPreviewStyle = computed(() =>
+  theme.backgroundUrl ? { backgroundImage: `url(${JSON.stringify(theme.backgroundUrl)})` } : {},
 );
 
 function lockBody(): void {
@@ -194,6 +249,28 @@ function handleCustomColor(event: Event): void {
   setCustomAccent(value);
 }
 
+function applyBackground(): void {
+  const error = setBackground(backgroundInput.value);
+  if (error) {
+    backgroundError.value = error;
+    return;
+  }
+  backgroundError.value = '';
+  backgroundInput.value = theme.backgroundUrl;
+}
+
+function clearBackground(): void {
+  setBackground('');
+  backgroundError.value = '';
+  backgroundInput.value = '';
+}
+
+function handleResetTheme(): void {
+  resetTheme();
+  backgroundError.value = '';
+  backgroundInput.value = '';
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && open.value) {
     close();
@@ -204,6 +281,8 @@ watch(
   open,
   (isOpen) => {
     if (isOpen) {
+      backgroundInput.value = theme.backgroundUrl;
+      backgroundError.value = '';
       lockBody();
       void nextTick(() => dialog.value?.focus());
     } else {
