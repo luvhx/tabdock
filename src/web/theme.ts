@@ -4,6 +4,7 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_ACCENT_2,
   deriveCompanionAccent,
+  migrateLegacyAccentPair,
   normalizeHexColor,
   resolveThemeColors,
   type AccentPreset,
@@ -53,11 +54,17 @@ function loadPreferences(): void {
     }
     const parsed = JSON.parse(raw) as Partial<ThemePreferences>;
     state.mode = parsed.mode === 'light' || parsed.mode === 'dark' ? parsed.mode : 'auto';
-    state.accent = normalizeHexColor(parsed.accent) ?? DEFAULT_ACCENT;
-    state.accent2 = normalizeHexColor(parsed.accent2) ?? deriveCompanionAccent(state.accent);
+    const storedAccent = normalizeHexColor(parsed.accent) ?? DEFAULT_ACCENT;
+    const storedAccent2 = normalizeHexColor(parsed.accent2) ?? deriveCompanionAccent(storedAccent);
+    const migrated = migrateLegacyAccentPair(storedAccent, storedAccent2);
+    state.accent = migrated?.accent ?? storedAccent;
+    state.accent2 = migrated?.accent2 ?? storedAccent2;
     state.backgroundUrl =
       normalizeBackgroundUrl(typeof parsed.backgroundUrl === 'string' ? parsed.backgroundUrl : '') ??
       '';
+    if (migrated) {
+      persist();
+    }
   } catch {
     // Ignore unavailable or malformed local preferences.
   }

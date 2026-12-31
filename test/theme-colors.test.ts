@@ -4,6 +4,7 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_ACCENT_2,
   deriveCompanionAccent,
+  migrateLegacyAccentPair,
   normalizeHexColor,
   resolveThemeColors,
 } from '../src/web/theme-colors.js';
@@ -11,9 +12,9 @@ import {
 describe('theme color utilities', () => {
   it('keeps the default accent pair in the dark theme', () => {
     const colors = resolveThemeColors(DEFAULT_ACCENT, DEFAULT_ACCENT_2, 'dark');
-    expect(colors.accent).toBe('#22d3ee');
-    expect(colors.accent2).toBe('#818cf8');
-    expect(colors.accentRgb).toBe('34, 211, 238');
+    expect(colors.accent).toBe('#6bb9bd');
+    expect(colors.accent2).toBe('#8da5ce');
+    expect(colors.accentRgb).toBe('107, 185, 189');
     expect(colors.accentInk).toMatch(/^#[0-9a-f]{6}$/);
   });
 
@@ -36,6 +37,19 @@ describe('theme color utilities', () => {
     const companion = deriveCompanionAccent(DEFAULT_ACCENT);
     expect(companion).toMatch(/^#[0-9a-f]{6}$/);
     expect(companion).not.toBe(DEFAULT_ACCENT);
+  });
+
+  it('migrates legacy preset pairs to the fresh palette', () => {
+    expect(migrateLegacyAccentPair('#22d3ee', '#818cf8')).toEqual({
+      accent: DEFAULT_ACCENT,
+      accent2: DEFAULT_ACCENT_2,
+    });
+    const violet = ACCENT_PRESETS.find((preset) => preset.id === 'violet');
+    expect(migrateLegacyAccentPair('#a78bfa', '#f472b6')).toEqual({
+      accent: violet?.accent,
+      accent2: violet?.accent2,
+    });
+    expect(migrateLegacyAccentPair('#22d3ee', '#123456')).toBeNull();
   });
 
   it('provides a valid color for every built-in preset in both themes', () => {
