@@ -52,9 +52,27 @@
           <PanelLeftClose v-else :size="19" />
         </button>
 
-        <div class="topbar-title">
-          <span class="topbar-eyebrow">{{ selectedTab ? '标签页面' : '默认页面' }}</span>
-          <h1>{{ selectedTab?.name ?? '总览' }}</h1>
+        <div v-if="selectedTab" class="topbar-title topbar-title--tag">
+          <span class="topbar-eyebrow">{{ selectedTab.group || '标签页面' }}</span>
+          <div class="topbar-tag">
+            <TagIcon :src="selectedTab.iconUrl" :name="selectedTab.name" :size="26" />
+            <h1 :title="selectedTab.name">{{ selectedTab.name }}</h1>
+            <a
+              class="icon-button topbar-tag-link"
+              :href="selectedUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="`在新窗口打开 ${selectedTab.name}`"
+              :aria-label="`在新窗口打开 ${selectedTab.name}`"
+            >
+              <ExternalLink :size="16" />
+            </a>
+            <StatusDot :status="statusMap[selectedTab.id]" show-label />
+          </div>
+        </div>
+        <div v-else class="topbar-title">
+          <span class="topbar-eyebrow">默认页面</span>
+          <h1>总览</h1>
         </div>
 
         <div class="topbar-actions">
@@ -67,10 +85,10 @@
           <button
             type="button"
             class="icon-button"
-            title="刷新状态"
-            aria-label="刷新状态"
+            :title="selectedTab ? '刷新页面和状态' : '刷新状态'"
+            :aria-label="selectedTab ? '刷新页面和状态' : '刷新状态'"
             :disabled="statusRefreshing"
-            @click="refreshStatus"
+            @click="refreshContextual"
           >
             <RefreshCw :size="18" :class="{ spin: statusRefreshing }" />
           </button>
@@ -111,7 +129,7 @@
               v-show="selectedTab?.id === tag.id"
               :tag="tag"
               :line-mode="lineMode"
-              :status="statusMap[tag.id]"
+              :reload-signal="reloadSignals[tag.id] ?? 0"
             />
           </Transition>
         </div>
@@ -121,9 +139,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   AlertTriangle,
+  ExternalLink,
   Loader2,
   Menu,
   PanelLeftClose,
@@ -131,6 +150,7 @@ import {
   RefreshCw,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import { currentTagUrl } from '../utils';
 import type {
   BootstrapResponse,
   ContainerSourceSnapshot,
@@ -143,7 +163,9 @@ import type {
 import LineSwitch from '../components/LineSwitch.vue';
 import OverviewDashboard from '../components/OverviewDashboard.vue';
 import Sidebar from '../components/Sidebar.vue';
+import StatusDot from '../components/StatusDot.vue';
 import TagFrame from '../components/TagFrame.vue';
+import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
@@ -156,6 +178,7 @@ const lineSwitching = ref(false);
 const bootstrapError = ref('');
 const statusError = ref('');
 const actionError = ref('');
+const reloadSignals = reactive<Record<string, number>>({});
 const SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
 const sidebarCollapsed = ref(readSidebarPreference());
 let statusTimer: number | undefined;
@@ -169,6 +192,9 @@ const lineMode = computed<LineMode>(
 
 const selectedTab = computed<Tag | null>(
   () => tabs.value.find((tag) => tag.id === selectedId.value) ?? null,
+);
+const selectedUrl = computed(() =>
+  selectedTab.value ? currentTagUrl(selectedTab.value, lineMode.value) : '',
 );
 const loadedTags = computed<Tag[]>(() =>
   loadedIds.value
@@ -285,6 +311,17 @@ async function refreshStatus(): Promise<void> {
   } finally {
     statusRefreshing.value = false;
   }
+}
+
+function reloadTag(id: string): void {
+  reloadSignals[id] = (reloadSignals[id] ?? 0) + 1;
+}
+
+function refreshContextual(): void {
+  if (selectedTab.value) {
+    reloadTag(selectedTab.value.id);
+  }
+  void refreshStatus();
 }
 
 async function initialize(): Promise<void> {

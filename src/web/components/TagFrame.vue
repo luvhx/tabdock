@@ -1,23 +1,5 @@
 <template>
   <section class="tag-frame" aria-label="标签页面">
-    <div class="tag-toolbar">
-      <div class="tag-toolbar-title">
-        <TagIcon :src="tag.iconUrl" :name="tag.name" :size="30" />
-        <span class="tag-toolbar-name">{{ tag.name }}</span>
-        <StatusDot :status="status" :show-label="true" />
-      </div>
-      <div class="tag-toolbar-actions">
-        <span class="url-chip" :title="activeUrl">{{ urlHost(activeUrl) }}</span>
-        <button type="button" class="icon-button" title="刷新页面" aria-label="刷新页面" @click="reload">
-          <RefreshCw :size="17" :class="{ spin: loading }" />
-        </button>
-        <a class="btn btn-secondary btn-sm" :href="activeUrl" target="_blank" rel="noopener noreferrer">
-          <ExternalLink :size="15" />
-          <span>新窗口</span>
-        </a>
-      </div>
-    </div>
-
     <div class="frame-wrap" :aria-busy="loading">
       <iframe
         :key="reloadKey"
@@ -48,19 +30,17 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { ExternalLink, Loader2, RefreshCw } from '@lucide/vue';
-import type { LineMode, Tag, TagStatus } from '../types';
-import { currentTagUrl, urlHost } from '../utils';
-import StatusDot from './StatusDot.vue';
-import TagIcon from './TagIcon.vue';
+import { ExternalLink, Loader2 } from '@lucide/vue';
+import type { LineMode, Tag } from '../types';
+import { currentTagUrl } from '../utils';
 
 const props = withDefaults(
   defineProps<{
     tag: Tag;
     lineMode: LineMode;
-    status?: TagStatus;
+    reloadSignal?: number;
   }>(),
-  { status: undefined },
+  { reloadSignal: 0 },
 );
 
 const loading = ref(true);
@@ -100,6 +80,12 @@ function reload(): void {
 }
 
 watch(activeUrl, beginLoading, { immediate: true });
+watch(
+  () => props.reloadSignal,
+  () => {
+    reload();
+  },
+);
 
 onBeforeUnmount(clearSlowTimer);
 </script>
