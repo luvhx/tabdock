@@ -1,6 +1,6 @@
 {
   "name": "tabdock",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "description": "Self-hosted tab navigation panel with 1Panel integration",

@@ -124,6 +124,11 @@
   --custom-bg-overlay: linear-gradient(180deg, rgba(243, 246, 251, 0.32), rgba(243, 246, 251, 0.56));
 }
 
+:root[data-custom-background='true'] body,
+:root[data-custom-background='true'] .login-page {
+  background-attachment: fixed;
+}
+
 * {
   box-sizing: border-box;
 }
