@@ -8,24 +8,24 @@ export interface AccentPreset {
 }
 
 export const ACCENT_PRESETS: AccentPreset[] = [
-  { id: 'cyan', name: '青蓝', accent: '#6bb9bd', accent2: '#8da5ce' },
-  { id: 'emerald', name: '翡翠', accent: '#6dbaa1', accent2: '#80b8c6' },
-  { id: 'violet', name: '紫罗兰', accent: '#9b83c3', accent2: '#c695c2' },
-  { id: 'amber', name: '琥珀', accent: '#ca9e72', accent2: '#d29089' },
-  { id: 'rose', name: '玫瑰', accent: '#c98798', accent2: '#ab90cb' },
-  { id: 'blue', name: '海蓝', accent: '#759bc7', accent2: '#95a1d0' },
-];
-
-export const DEFAULT_ACCENT = ACCENT_PRESETS[0]?.accent ?? '#6bb9bd';
-export const DEFAULT_ACCENT_2 = ACCENT_PRESETS[0]?.accent2 ?? '#8da5ce';
-
-const LEGACY_ACCENT_PRESETS: AccentPreset[] = [
   { id: 'cyan', name: '青蓝', accent: '#22d3ee', accent2: '#818cf8' },
   { id: 'emerald', name: '翡翠', accent: '#34d399', accent2: '#22d3ee' },
   { id: 'violet', name: '紫罗兰', accent: '#a78bfa', accent2: '#f472b6' },
   { id: 'amber', name: '琥珀', accent: '#fbbf24', accent2: '#fb7185' },
   { id: 'rose', name: '玫瑰', accent: '#fb7185', accent2: '#a78bfa' },
   { id: 'blue', name: '海蓝', accent: '#60a5fa', accent2: '#818cf8' },
+];
+
+export const DEFAULT_ACCENT = ACCENT_PRESETS[0]?.accent ?? '#22d3ee';
+export const DEFAULT_ACCENT_2 = ACCENT_PRESETS[0]?.accent2 ?? '#818cf8';
+
+const LEGACY_ACCENT_PRESETS: AccentPreset[] = [
+  { id: 'cyan', name: '青蓝', accent: '#6bb9bd', accent2: '#8da5ce' },
+  { id: 'emerald', name: '翡翠', accent: '#6dbaa1', accent2: '#80b8c6' },
+  { id: 'violet', name: '紫罗兰', accent: '#9b83c3', accent2: '#c695c2' },
+  { id: 'amber', name: '琥珀', accent: '#ca9e72', accent2: '#d29089' },
+  { id: 'rose', name: '玫瑰', accent: '#c98798', accent2: '#ab90cb' },
+  { id: 'blue', name: '海蓝', accent: '#759bc7', accent2: '#95a1d0' },
 ];
 
 export interface AccentPair {
