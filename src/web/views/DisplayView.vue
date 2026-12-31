@@ -106,14 +106,14 @@
         />
 
         <div v-else class="tag-stage">
-          <TagFrame
-            v-for="tag in loadedTags"
-            v-show="selectedTab?.id === tag.id"
-            :key="tag.id"
-            :tag="tag"
-            :line-mode="lineMode"
-            :status="statusMap[tag.id]"
-          />
+          <Transition v-for="tag in loadedTags" :key="tag.id" name="frame" appear>
+            <TagFrame
+              v-show="selectedTab?.id === tag.id"
+              :tag="tag"
+              :line-mode="lineMode"
+              :status="statusMap[tag.id]"
+            />
+          </Transition>
         </div>
       </main>
     </div>

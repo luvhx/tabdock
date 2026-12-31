@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
@@ -25,6 +25,10 @@ const APPLIED_THEME_CACHE_KEY = 'tabdock.theme.applied.v1';
 const mediaQuery =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+const reducedMotionQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
     : null;
 
 const state = reactive<ThemePreferences>({
@@ -133,7 +137,7 @@ function applyTheme(): void {
 function handleMediaChange(event: MediaQueryListEvent): void {
   systemPrefersDark = event.matches;
   if (state.mode === 'auto') {
-    applyTheme();
+    applyWithMotion(applyTheme);
   }
 }
 
@@ -142,7 +146,23 @@ function handleStorage(event: StorageEvent): void {
     return;
   }
   loadPreferences();
-  applyTheme();
+  applyWithMotion(applyTheme);
+}
+
+function applyWithMotion(update: () => void): void {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.startViewTransition !== 'function' ||
+    reducedMotionQuery?.matches
+  ) {
+    update();
+    return;
+  }
+
+  document.startViewTransition(async () => {
+    update();
+    await nextTick();
+  });
 }
 
 export function initTheme(): void {
@@ -162,16 +182,20 @@ export function initTheme(): void {
 }
 
 export function setThemeMode(mode: ThemeMode): void {
-  state.mode = mode;
-  persist();
-  applyTheme();
+  applyWithMotion(() => {
+    state.mode = mode;
+    persist();
+    applyTheme();
+  });
 }
 
 export function applyAccentPreset(preset: AccentPreset): void {
-  state.accent = preset.accent;
-  state.accent2 = preset.accent2;
-  persist();
-  applyTheme();
+  applyWithMotion(() => {
+    state.accent = preset.accent;
+    state.accent2 = preset.accent2;
+    persist();
+    applyTheme();
+  });
 }
 
 export function setCustomAccent(value: string): void {
@@ -186,12 +210,14 @@ export function setCustomAccent(value: string): void {
 }
 
 export function resetTheme(): void {
-  state.mode = 'auto';
-  state.accent = DEFAULT_ACCENT;
-  state.accent2 = DEFAULT_ACCENT_2;
-  state.backgroundUrl = '';
-  persist();
-  applyTheme();
+  applyWithMotion(() => {
+    state.mode = 'auto';
+    state.accent = DEFAULT_ACCENT;
+    state.accent2 = DEFAULT_ACCENT_2;
+    state.backgroundUrl = '';
+    persist();
+    applyTheme();
+  });
 }
 
 export function normalizeBackgroundUrl(value: string): string | null {

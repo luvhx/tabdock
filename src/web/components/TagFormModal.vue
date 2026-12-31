@@ -1,7 +1,8 @@
 <template>
   <Teleport to="body">
-    <div v-if="open" class="modal-backdrop" @click.self="requestClose">
-      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-form-title">
+    <Transition name="modal">
+      <div v-if="open" class="modal-backdrop" @click.self="requestClose">
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-form-title">
         <header class="modal-header">
           <div>
             <p class="eyebrow">TAG CONFIGURATION</p>
@@ -192,8 +193,9 @@
             </button>
           </footer>
         </form>
-      </section>
-    </div>
+        </section>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 

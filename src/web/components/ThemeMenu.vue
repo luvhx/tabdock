@@ -12,8 +12,9 @@
   </button>
 
   <Teleport to="body">
-    <div v-if="open" class="modal-backdrop" @click.self="close">
-      <section
+    <Transition name="modal">
+      <div v-if="open" class="modal-backdrop" @click.self="close">
+        <section
         ref="dialog"
         class="modal-card theme-modal"
         role="dialog"
@@ -183,8 +184,9 @@
           </button>
           <button type="button" class="btn btn-primary" @click="close">完成</button>
         </footer>
-      </section>
-    </div>
+        </section>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
