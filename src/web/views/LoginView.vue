@@ -4,6 +4,9 @@
     <div class="login-orb login-orb--two" aria-hidden="true"></div>
 
     <main class="login-card">
+      <div class="login-theme">
+        <ThemeMenu />
+      </div>
       <div class="login-brand">
         <div class="brand-mark brand-mark--large" aria-hidden="true">
           <Globe2 :size="30" :stroke-width="2.2" />
@@ -65,6 +68,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Globe2, Loader2, LogIn, ShieldCheck } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import ThemeMenu from '../components/ThemeMenu.vue';
 
 const route = useRoute();
 const username = ref('');

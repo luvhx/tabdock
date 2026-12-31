@@ -14,7 +14,7 @@
     </button>
   </div>
 
-  <div v-else class="display-shell">
+  <div v-else class="display-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <Sidebar
       :panel-title="panelTitle"
       :tabs="tabs"
@@ -22,6 +22,7 @@
       :active-tab-id="selectedTab?.id ?? null"
       :user="user"
       :mobile-open="mobileOpen"
+      :collapsed="sidebarCollapsed"
       @select="selectTab"
       @close="mobileOpen = false"
       @logout="logout"
@@ -39,6 +40,17 @@
         >
           <Menu :size="20" />
         </button>
+        <button
+          type="button"
+          class="icon-button collapse-toggle"
+          :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+          :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+          :aria-expanded="!sidebarCollapsed"
+          @click="toggleSidebar"
+        >
+          <PanelLeftOpen v-if="sidebarCollapsed" :size="19" />
+          <PanelLeftClose v-else :size="19" />
+        </button>
 
         <div class="topbar-title">
           <span class="topbar-eyebrow">{{ selectedTab ? '标签页面' : '默认页面' }}</span>
@@ -51,6 +63,7 @@
             :disabled="lineSwitching"
             @update:model-value="changeLineMode"
           />
+          <ThemeMenu />
           <button
             type="button"
             class="icon-button"
@@ -109,7 +122,14 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { AlertTriangle, Loader2, Menu, RefreshCw } from '@lucide/vue';
+import {
+  AlertTriangle,
+  Loader2,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+} from '@lucide/vue';
 import { api, ApiError } from '../api';
 import type {
   BootstrapResponse,
@@ -124,6 +144,7 @@ import LineSwitch from '../components/LineSwitch.vue';
 import OverviewDashboard from '../components/OverviewDashboard.vue';
 import Sidebar from '../components/Sidebar.vue';
 import TagFrame from '../components/TagFrame.vue';
+import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
 const status = ref<StatusResponse | null>(null);
@@ -135,6 +156,8 @@ const lineSwitching = ref(false);
 const bootstrapError = ref('');
 const statusError = ref('');
 const actionError = ref('');
+const SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
+const sidebarCollapsed = ref(readSidebarPreference());
 let statusTimer: number | undefined;
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
@@ -188,6 +211,23 @@ function errorMessage(error: unknown): string {
     return error.message;
   }
   return error instanceof Error ? error.message : '未知错误';
+}
+
+function readSidebarPreference(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed';
+  } catch {
+    return false;
+  }
+}
+
+function toggleSidebar(): void {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed.value ? 'collapsed' : 'expanded');
+  } catch {
+    // The sidebar still works for the current page if local storage is unavailable.
+  }
 }
 
 function parseTabFromUrl(): string | null {

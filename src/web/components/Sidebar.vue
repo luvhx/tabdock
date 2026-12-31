@@ -1,5 +1,5 @@
 <template>
-  <aside class="sidebar" :class="{ open: mobileOpen }">
+  <aside class="sidebar" :class="{ open: mobileOpen, 'is-collapsed': collapsed }">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
         <Globe2 :size="22" :stroke-width="2.2" />
@@ -19,6 +19,8 @@
         class="side-item side-overview"
         :class="{ active: activeTabId === null }"
         :aria-current="activeTabId === null ? 'page' : undefined"
+        aria-label="总览"
+        title="总览"
         @click="$emit('select', null)"
       >
         <LayoutDashboard :size="19" />
@@ -46,7 +48,8 @@
             class="side-item side-tag"
             :class="{ active: activeTabId === tag.id }"
             :aria-current="activeTabId === tag.id ? 'page' : undefined"
-            :title="tag.name"
+            :title="tag.group ? `${tag.group} / ${tag.name}` : tag.name"
+            :aria-label="tag.group ? `${tag.group}：${tag.name}` : tag.name"
             @click="$emit('select', tag.id)"
           >
             <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
@@ -63,7 +66,7 @@
     </nav>
 
     <div class="side-footer">
-      <RouterLink class="side-item side-admin-link" to="/admin">
+      <RouterLink class="side-item side-admin-link" to="/admin" title="管理标签" aria-label="管理标签">
         <Settings :size="18" />
         <span class="side-item-label">管理标签</span>
       </RouterLink>
@@ -98,8 +101,9 @@ const props = withDefaults(
     activeTabId: string | null;
     user: string;
     mobileOpen?: boolean;
+    collapsed?: boolean;
   }>(),
-  { mobileOpen: false },
+  { mobileOpen: false, collapsed: false },
 );
 
 const emit = defineEmits<{

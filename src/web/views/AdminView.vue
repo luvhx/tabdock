@@ -15,6 +15,7 @@
           <ArrowLeft :size="15" />
           <span>返回展示</span>
         </RouterLink>
+        <ThemeMenu />
         <div class="admin-user" :title="user">
           <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
           <span>{{ user }}</span>
@@ -234,6 +235,7 @@ import type {
 import { formatTimestamp, initialForName } from '../utils';
 import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
+import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
 const status = ref<StatusResponse | null>(null);

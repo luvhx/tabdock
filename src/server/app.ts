@@ -185,6 +185,14 @@ export function createApp(deps: AppDependencies): express.Express {
   app.use('/assets', (_req, res) => {
     res.status(404).end();
   });
+  app.get('/theme-init.js', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(webDistDir, 'theme-init.js'), (error) => {
+      if (error) {
+        res.status(204).end();
+      }
+    });
+  });
   app.get('/favicon.svg', (_req, res) => {
     res.sendFile(path.join(webDistDir, 'favicon.svg'), (error) => {
       if (error) {
