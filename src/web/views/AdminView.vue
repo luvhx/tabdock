@@ -3,7 +3,7 @@
     <header class="admin-topbar">
       <div class="brand admin-brand">
         <div class="brand-mark" aria-hidden="true">
-          <Globe2 :size="22" :stroke-width="2.2" />
+          <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
         </div>
         <div class="brand-copy">
           <strong>{{ panelTitle }}</strong>
@@ -215,7 +215,6 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
-  Globe2,
   Loader2,
   LogOut,
   Pencil,

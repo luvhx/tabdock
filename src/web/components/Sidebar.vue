@@ -2,7 +2,7 @@
   <aside class="sidebar" :class="{ open: mobileOpen, 'is-collapsed': collapsed }">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <Globe2 :size="22" :stroke-width="2.2" />
+        <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
       </div>
       <div class="brand-copy">
         <strong>{{ panelTitle }}</strong>
@@ -87,7 +87,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Globe2, LayoutDashboard, LogOut, Plus, Settings, X } from '@lucide/vue';
+import { LayoutDashboard, LogOut, Plus, Settings, X } from '@lucide/vue';
 import type { Tag, TagStatus } from '../types';
 import { groupTags, initialForName } from '../utils';
 import StatusDot from './StatusDot.vue';

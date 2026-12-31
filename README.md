@@ -83,7 +83,7 @@ docker compose up -d --build
 docker compose logs -f panel
 ```
 
-可以通过 `.env` 中的 `TABDOCK_TAG` 固定版本，例如 `TABDOCK_TAG=1.0.8`。
+可以通过 `.env` 中的 `TABDOCK_TAG` 固定版本，例如 `TABDOCK_TAG=1.0.9`。
 
 默认情况下，面板只绑定宿主机的 `127.0.0.1:8090`。如果 1Panel 网站的 OpenResty/Nginx 反向代理在同一台宿主机上，这已经足够。首次验证可以在服务器上执行：
 

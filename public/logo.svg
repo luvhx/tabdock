@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="TabDock T and D monogram">
+  <defs>
+    <linearGradient id="tile" x1="14" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c9fbee"/>
+      <stop offset="0.52" stop-color="#5eead4"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(38 26) rotate(42) scale(78)">
+      <stop stop-color="#ffffff" stop-opacity="0.58"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ink" x1="20" y1="30" x2="104" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#075e52"/>
+      <stop offset="1" stop-color="#0b5d7a"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#tile)"/>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#glow)"/>
+  <rect x="5.5" y="5.5" width="117" height="117" rx="32.5" fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="3"/>
+  <g fill="none" stroke="url(#ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M48 32V96"/>
+    <path d="M24 32H74"/>
+    <path d="M74 32C90 32 104 44.5 104 64C104 83.5 90 96 74 96H48"/>
+  </g>
+</svg>

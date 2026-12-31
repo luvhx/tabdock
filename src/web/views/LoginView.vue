@@ -9,7 +9,7 @@
       </div>
       <div class="login-brand">
         <div class="brand-mark brand-mark--large" aria-hidden="true">
-          <Globe2 :size="30" :stroke-width="2.2" />
+          <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
         </div>
         <span>TabDock</span>
       </div>
@@ -66,7 +66,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Globe2, Loader2, LogIn, ShieldCheck } from '@lucide/vue';
+import { Loader2, LogIn, ShieldCheck } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
