@@ -46,7 +46,7 @@
           <div>
             <p class="eyebrow">ADMIN</p>
             <h1>标签管理</h1>
-            <p>添加、编辑和排序标签；状态来源按标签选择一种。展示页和管理页共用同一个登录状态。</p>
+            <p>添加、编辑、分组和排序标签；状态来源按标签选择一种。展示页和管理页共用同一个登录状态。</p>
           </div>
           <button type="button" class="btn btn-primary" @click="openCreate">
             <Plus :size="17" />
@@ -132,7 +132,10 @@
               <TagIcon :src="tag.iconUrl" :name="tag.name" :size="40" />
               <div class="admin-name-block">
                 <strong>{{ tag.name }}</strong>
-                <span class="admin-id">#{{ tag.id.slice(0, 8) }}</span>
+                <span class="admin-meta">
+                  <span class="admin-group">{{ tag.group || '未分组' }}</span>
+                  <span class="admin-id">#{{ tag.id.slice(0, 8) }}</span>
+                </span>
               </div>
             </div>
 
@@ -191,6 +194,7 @@
     <TagFormModal
       :open="modalOpen"
       :editing="editingTag"
+      :groups="groupOptions"
       :containers="containerResponse?.containers ?? []"
       :containers-loading="containersLoading"
       :containers-error="containerResponse?.error ?? null"
@@ -247,6 +251,18 @@ const containerResponse = ref<ContainerOptionsResponse | null>(null);
 let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
+const groupOptions = computed(() => {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const tag of tabs.value) {
+    const group = tag.group?.trim() ?? '';
+    if (group && !seen.has(group)) {
+      seen.add(group);
+      names.push(group);
+    }
+  }
+  return names;
+});
 const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
 const user = computed(() => bootstrap.value?.user ?? '');
 const userInitial = computed(() => initialForName(user.value));

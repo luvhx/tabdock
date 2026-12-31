@@ -2,9 +2,10 @@
 
 [![Build and publish multi-arch image](https://github.com/luvhx/tabdock/actions/workflows/container.yml/badge.svg)](https://github.com/luvhx/tabdock/actions/workflows/container.yml)
 
-一个自托管的标签导航面板，重点解决三件事：
+一个自托管的标签导航面板，主要特性：
 
 - 左侧标签栏 + 右侧 iframe 嵌入，标签支持名称、自定义图标 URL、主备两个线路 URL；
+- 标签支持自定义分组和组名，侧边栏和总览快捷方式按分组展示；
 - 一个全局的“主线路 / 备用线路”切换，所有标签和 HTTP 探测同时跟随；
 - 独立的登录页位于展示页之前，展示页和管理页共用同一个登录状态；
 - 总览页默认打开，展示同机 1Panel 的宿主机状态、标签快捷方式和服务状态；
@@ -79,7 +80,7 @@ docker compose up -d --build
 docker compose logs -f panel
 ```
 
-可以通过 `.env` 中的 `TABDOCK_TAG` 固定版本，例如 `TABDOCK_TAG=1.0.0`。
+可以通过 `.env` 中的 `TABDOCK_TAG` 固定版本，例如 `TABDOCK_TAG=1.0.1`。
 
 默认情况下，面板只绑定宿主机的 `127.0.0.1:8090`。如果 1Panel 网站的 OpenResty/Nginx 反向代理在同一台宿主机上，这已经足够。首次验证可以在服务器上执行：
 
@@ -129,7 +130,7 @@ server {
 
 每个标签支持：
 
-- 名称（必填）、图标 URL（可选，加载失败时回退为首字母）；
+- 名称（必填）、分组（可选）、图标 URL（可选，加载失败时回退为首字母）；
 - 主线路 URL（必填）、备用线路 URL（可选）；
 - 状态来源单选：不显示、1Panel 容器、HTTP 探测。
 
@@ -141,6 +142,14 @@ server {
 - 线路选择保存在服务端 `data/config.json` 中，所有访问者共享当前线路。
 
 备用 URL 留空时，备用线路会沿用主 URL。
+
+分组行为：
+
+- 管理页可直接填写分组名，也可以从已有分组中选择；留空表示未分组；
+- 侧边栏和总览页的标签快捷方式都按分组展示；
+- 分组按“组内第一个标签在标签排序中的位置”出现，组内标签保持整体排序；
+- 存在命名分组时，未分组标签显示为“未分组”并放在最后；
+- 当前没有单独的“分组管理”页面；重命名分组可编辑该组下的标签。
 
 ## 状态来源
 

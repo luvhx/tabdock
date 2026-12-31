@@ -27,6 +27,7 @@ const optionalUrl = z
   .refine((value) => value === '' || isHttpUrl(value), '请输入 http:// 或 https:// 开头的地址');
 
 const nameSchema = z.string().trim().min(1, '请输入名称').max(80, '名称不能超过 80 个字符');
+const groupSchema = z.string().trim().max(60, '分组名不能超过 60 个字符').optional().default('');
 
 const containersSchema = z
   .array(z.string().trim().min(1, '容器名不能为空').max(200, '容器名过长'))
@@ -35,6 +36,7 @@ const containersSchema = z
 export const tagInputSchema = z
   .object({
     name: nameSchema,
+    group: groupSchema,
     iconUrl: optionalUrl,
     urlPrimary: requiredUrl,
     urlBackup: optionalUrl,

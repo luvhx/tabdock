@@ -17,6 +17,7 @@ function defaultData(): PanelData {
 function normalizedInput(input: TagInput): TagInput {
   return {
     name: input.name.trim(),
+    group: input.group.trim(),
     iconUrl: input.iconUrl.trim(),
     urlPrimary: input.urlPrimary.trim(),
     urlBackup: input.urlBackup.trim(),

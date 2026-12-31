@@ -82,6 +82,49 @@ export function urlHost(value: string): string {
   }
 }
 
+export interface TagGroup {
+  title: string | null;
+  tags: Tag[];
+}
+
+export function groupTags(tabs: Tag[]): TagGroup[] {
+  if (tabs.length === 0) {
+    return [];
+  }
+
+  const namedGroups = new Map<string, Tag[]>();
+  const ungrouped: Tag[] = [];
+
+  for (const tag of tabs) {
+    const group = tag.group?.trim() ?? '';
+    if (!group) {
+      ungrouped.push(tag);
+      continue;
+    }
+
+    const existing = namedGroups.get(group);
+    if (existing) {
+      existing.push(tag);
+    } else {
+      namedGroups.set(group, [tag]);
+    }
+  }
+
+  const result: TagGroup[] = [...namedGroups].map(([title, groupTabs]) => ({
+    title,
+    tags: groupTabs,
+  }));
+
+  if (ungrouped.length) {
+    result.push({
+      title: namedGroups.size > 0 ? '未分组' : null,
+      tags: ungrouped,
+    });
+  }
+
+  return result;
+}
+
 export function statusLabel(state: TagStatusState | undefined): string {
   switch (state) {
     case 'up':

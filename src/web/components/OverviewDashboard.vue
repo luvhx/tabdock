@@ -169,24 +169,36 @@
         <span class="section-count">{{ tabs.length }} 个标签</span>
       </div>
 
-      <div v-if="tabs.length" class="shortcut-grid">
-        <button
-          v-for="tag in tabs"
-          :key="tag.id"
-          type="button"
-          class="shortcut-card"
-          @click="$emit('open-tab', tag.id)"
+      <div v-if="tabs.length" class="shortcut-groups">
+        <div
+          v-for="group in shortcutGroups"
+          :key="group.title ?? '__ungrouped__'"
+          class="shortcut-group"
         >
-          <TagIcon :src="tag.iconUrl" :name="tag.name" :size="44" />
-          <span class="shortcut-copy">
-            <span class="shortcut-title-row">
-              <span class="shortcut-name">{{ tag.name }}</span>
-              <StatusDot :status="statuses[tag.id]" />
-            </span>
-            <span class="shortcut-url">{{ urlHost(currentTagUrl(tag, lineMode)) }}</span>
-          </span>
-          <ExternalLink :size="16" class="shortcut-arrow" aria-hidden="true" />
-        </button>
+          <div v-if="group.title" class="shortcut-group-head">
+            <h4>{{ group.title }}</h4>
+            <span>{{ group.tags.length }}</span>
+          </div>
+          <div class="shortcut-grid">
+            <button
+              v-for="tag in group.tags"
+              :key="tag.id"
+              type="button"
+              class="shortcut-card"
+              @click="$emit('open-tab', tag.id)"
+            >
+              <TagIcon :src="tag.iconUrl" :name="tag.name" :size="44" />
+              <span class="shortcut-copy">
+                <span class="shortcut-title-row">
+                  <span class="shortcut-name">{{ tag.name }}</span>
+                  <StatusDot :status="statuses[tag.id]" />
+                </span>
+                <span class="shortcut-url">{{ urlHost(currentTagUrl(tag, lineMode)) }}</span>
+              </span>
+              <ExternalLink :size="16" class="shortcut-arrow" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
 
       <div v-else class="empty-state">
@@ -230,6 +242,7 @@ import {
   formatRate,
   formatTimestamp,
   formatUptime,
+  groupTags,
   urlHost,
 } from '../utils';
 import StatusDot from './StatusDot.vue';
@@ -312,4 +325,6 @@ const hostInfoLine = computed(() => {
   }
   return [info.hostname, info.os, info.kernelVersion ? `内核 ${info.kernelVersion}` : ''].filter(Boolean);
 });
+
+const shortcutGroups = computed(() => groupTags(props.tabs));
 </script>

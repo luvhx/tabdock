@@ -5,6 +5,7 @@ export type TagStatusState = 'up' | 'warn' | 'down' | 'unknown' | 'none';
 export interface Tag {
   id: string;
   name: string;
+  group: string;
   iconUrl: string;
   urlPrimary: string;
   urlBackup: string;
@@ -16,6 +17,7 @@ export interface Tag {
 
 export interface TagInput {
   name: string;
+  group: string;
   iconUrl: string;
   urlPrimary: string;
   urlBackup: string;

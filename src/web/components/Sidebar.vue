@@ -32,21 +32,28 @@
         </RouterLink>
       </div>
 
-      <div class="side-tags">
-        <button
-          v-for="tag in tabs"
-          :key="tag.id"
-          type="button"
-          class="side-item side-tag"
-          :class="{ active: activeTabId === tag.id }"
-          :aria-current="activeTabId === tag.id ? 'page' : undefined"
-          :title="tag.name"
-          @click="$emit('select', tag.id)"
+      <div class="side-groups">
+        <div
+          v-for="group in tagGroups"
+          :key="group.title ?? '__ungrouped__'"
+          class="side-group"
         >
-          <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
-          <span class="side-tag-name">{{ tag.name }}</span>
-          <StatusDot :status="statuses[tag.id]" />
-        </button>
+          <div v-if="group.title" class="side-group-title" :title="group.title">{{ group.title }}</div>
+          <button
+            v-for="tag in group.tags"
+            :key="tag.id"
+            type="button"
+            class="side-item side-tag"
+            :class="{ active: activeTabId === tag.id }"
+            :aria-current="activeTabId === tag.id ? 'page' : undefined"
+            :title="tag.name"
+            @click="$emit('select', tag.id)"
+          >
+            <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
+            <span class="side-tag-name">{{ tag.name }}</span>
+            <StatusDot :status="statuses[tag.id]" />
+          </button>
+        </div>
 
         <RouterLink v-if="tabs.length === 0" class="side-empty" to="/admin">
           <Plus :size="15" />
@@ -79,7 +86,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Globe2, LayoutDashboard, LogOut, Plus, Settings, X } from '@lucide/vue';
 import type { Tag, TagStatus } from '../types';
-import { initialForName } from '../utils';
+import { groupTags, initialForName } from '../utils';
 import StatusDot from './StatusDot.vue';
 import TagIcon from './TagIcon.vue';
 
@@ -102,6 +109,7 @@ const emit = defineEmits<{
 }>();
 
 const userInitial = computed(() => initialForName(props.user));
+const tagGroups = computed(() => groupTags(props.tabs));
 
 // Keep emit referenced for template-only consumers and type checking.
 void emit;
