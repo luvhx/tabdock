@@ -52,11 +52,17 @@
           <PanelLeftClose v-else :size="19" />
         </button>
 
-        <div v-if="selectedTab" class="topbar-title topbar-title--tag">
+        <div v-if="selectedTab" class="topbar-title">
           <span class="topbar-eyebrow">{{ selectedTab.group || '标签页面' }}</span>
-          <div class="topbar-tag">
-            <TagIcon :src="selectedTab.iconUrl" :name="selectedTab.name" :size="26" />
-            <h1 :title="selectedTab.name">{{ selectedTab.name }}</h1>
+          <h1 :title="selectedTab.name">{{ selectedTab.name }}</h1>
+        </div>
+        <div v-else class="topbar-title">
+          <span class="topbar-eyebrow">默认页面</span>
+          <h1>总览</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <div v-if="selectedTab" class="topbar-tag-meta">
             <a
               class="icon-button topbar-tag-link"
               :href="selectedUrl"
@@ -69,13 +75,6 @@
             </a>
             <StatusDot :status="statusMap[selectedTab.id]" show-label />
           </div>
-        </div>
-        <div v-else class="topbar-title">
-          <span class="topbar-eyebrow">默认页面</span>
-          <h1>总览</h1>
-        </div>
-
-        <div class="topbar-actions">
           <LineSwitch
             :model-value="lineMode"
             :disabled="lineSwitching"
@@ -165,7 +164,6 @@ import OverviewDashboard from '../components/OverviewDashboard.vue';
 import Sidebar from '../components/Sidebar.vue';
 import StatusDot from '../components/StatusDot.vue';
 import TagFrame from '../components/TagFrame.vue';
-import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);

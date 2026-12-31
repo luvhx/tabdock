@@ -2,7 +2,7 @@
   <span
     v-if="visible"
     class="status-dot"
-    :class="state"
+    :class="effectiveState"
     :title="tooltip"
     :aria-label="tooltip"
   >

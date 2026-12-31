@@ -1076,26 +1076,17 @@ p {
   white-space: nowrap;
 }
 
-.topbar-tag {
+.topbar-tag-meta {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
-}
-
-.topbar-tag h1 {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .topbar-tag-link {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-}
-
-.topbar-tag .status-dot {
-  flex: 0 0 auto;
 }
 
 .topbar-actions {
@@ -2651,11 +2642,11 @@ p {
     font-size: 17px;
   }
 
-  .topbar-tag {
+  .topbar-tag-meta {
     gap: 7px;
   }
 
-  .topbar-tag .status-dot-label {
+  .topbar-tag-meta .status-dot-label {
     display: none;
   }
 
@@ -3258,8 +3249,7 @@ p {
 }
 
 @media (max-width: 460px) {
-  .topbar-tag .tag-icon,
-  .topbar-tag .status-dot {
+  .topbar-tag-meta .status-dot {
     display: none;
   }
 }
