@@ -519,11 +519,49 @@ export function createApp(deps: AppDependencies): express.Express {
         throw new HttpError(400, '请输入有效的 http:// 或 https:// 标签地址');
       }
       try {
-        const icon = await localIcons.fetchFromUrl(url);
-        res.status(201).json(icon);
+        res.json(await localIcons.fetchCandidates(url));
       } catch (error) {
         throw new HttpError(400, error instanceof Error ? error.message : '获取标签图标失败');
       }
+    }),
+  );
+
+  app.get(
+    '/api/admin/icons/candidates/:token/:index',
+    route((req, res) => {
+      const index = Number(routeParam(req, 'index'));
+      const candidate = localIcons.getCandidate(routeParam(req, 'token'), index);
+      if (!candidate) {
+        throw new HttpError(404, '候选图标已过期，请重新获取');
+      }
+      res.setHeader('Content-Type', candidate.contentType);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      );
+      res.send(candidate.body);
+    }),
+  );
+
+  app.post(
+    '/api/admin/icons/candidates/:token/:index',
+    route((req, res) => {
+      const index = Number(routeParam(req, 'index'));
+      try {
+        const icon = localIcons.saveCandidate(routeParam(req, 'token'), index);
+        res.status(201).json(icon);
+      } catch (error) {
+        throw new HttpError(404, error instanceof Error ? error.message : '候选图标已过期');
+      }
+    }),
+  );
+
+  app.delete(
+    '/api/admin/icons/candidates/:token',
+    route((req, res) => {
+      localIcons.discardCandidates(routeParam(req, 'token'));
+      res.status(204).end();
     }),
   );
 

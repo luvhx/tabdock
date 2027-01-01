@@ -245,6 +245,15 @@
     @close="iconPickerOpen = false"
     @select="applyIconUrl"
   />
+
+  <IconCandidateModal
+    :open="iconCandidateModalOpen"
+    :candidates="iconCandidates"
+    :busy="iconBusy"
+    :error="iconCandidateError"
+    @close="closeIconCandidates"
+    @select="selectLocalIconCandidate"
+  />
 </template>
 
 <script setup lang="ts">
@@ -262,8 +271,9 @@ import {
   X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
-import type { Group, OnePanelContainerOption, Tag, TagInput } from '../types';
+import type { Group, LocalIconCandidate, OnePanelContainerOption, Tag, TagInput } from '../types';
 import { isHttpUrl } from '../utils';
+import IconCandidateModal from './IconCandidateModal.vue';
 import IconLibraryModal from './IconLibraryModal.vue';
 import TagIcon from './TagIcon.vue';
 
@@ -309,8 +319,12 @@ const nameInput = ref<HTMLInputElement | null>(null);
 const iconPickerOpen = ref(false);
 const iconFileInput = ref<HTMLInputElement | null>(null);
 const iconBusy = ref(false);
-const iconBusyAction = ref<'upload' | 'fetch' | null>(null);
+const iconBusyAction = ref<'upload' | 'fetch' | 'select' | null>(null);
 const iconActionError = ref('');
+const iconCandidates = ref<LocalIconCandidate[]>([]);
+const iconCandidateToken = ref('');
+const iconCandidateModalOpen = ref(false);
+const iconCandidateError = ref('');
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -339,6 +353,7 @@ function resetForm(): void {
   }
   manualContainers.value = '';
   iconActionError.value = '';
+  clearIconCandidateState(true);
 
   if (props.editing) {
     form.name = props.editing.name;
@@ -425,13 +440,36 @@ function applyIconUrl(url: string): void {
   delete errors.iconUrl;
   iconActionError.value = '';
   iconPickerOpen.value = false;
+  iconCandidateModalOpen.value = false;
 }
 
 function requestClose(): void {
+  if (iconCandidateModalOpen.value) {
+    closeIconCandidates();
+    return;
+  }
   if (!props.saving && !iconBusy.value) {
     iconPickerOpen.value = false;
     emit('close');
   }
+}
+
+function clearIconCandidateState(discard: boolean): void {
+  const token = iconCandidateToken.value;
+  iconCandidateToken.value = '';
+  iconCandidates.value = [];
+  iconCandidateError.value = '';
+  iconCandidateModalOpen.value = false;
+  if (discard && token) {
+    void api.discardLocalIconCandidates(token).catch(() => {});
+  }
+}
+
+function closeIconCandidates(): void {
+  if (iconBusy.value) {
+    return;
+  }
+  clearIconCandidateState(true);
 }
 
 function iconOperationError(error: unknown, fallback: string): string {
@@ -487,10 +525,45 @@ async function fetchIconFromTagUrl(): Promise<void> {
   iconBusy.value = true;
   iconBusyAction.value = 'fetch';
   try {
-    const response = await api.fetchLocalIcon(url);
-    applyIconUrl(response.iconUrl);
+    const response = await api.fetchLocalIconCandidates(url);
+    if (response.candidates.length === 0) {
+      throw new Error('未在标签页面找到可用图标');
+    }
+    if (response.candidates.length === 1) {
+      iconBusyAction.value = 'select';
+      const saved = await api.saveLocalIconCandidate(response.token, response.candidates[0]!.index);
+      applyIconUrl(saved.iconUrl);
+    } else {
+      iconCandidateToken.value = response.token;
+      iconCandidates.value = response.candidates;
+      iconCandidateError.value = '';
+      iconCandidateModalOpen.value = true;
+    }
   } catch (caught) {
     iconActionError.value = iconOperationError(caught, '获取标签图标失败');
+  } finally {
+    iconBusy.value = false;
+    iconBusyAction.value = null;
+  }
+}
+
+async function selectLocalIconCandidate(index: number): Promise<void> {
+  if (props.saving || iconBusy.value || !iconCandidateToken.value) {
+    return;
+  }
+  const token = iconCandidateToken.value;
+  iconCandidateError.value = '';
+  iconBusy.value = true;
+  iconBusyAction.value = 'select';
+  try {
+    const saved = await api.saveLocalIconCandidate(token, index);
+    iconCandidateToken.value = '';
+    iconCandidates.value = [];
+    iconCandidateError.value = '';
+    iconCandidateModalOpen.value = false;
+    applyIconUrl(saved.iconUrl);
+  } catch (caught) {
+    iconCandidateError.value = iconOperationError(caught, '保存图标失败');
   } finally {
     iconBusy.value = false;
     iconBusyAction.value = null;
@@ -552,6 +625,10 @@ function unlockBody(): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && props.open) {
+    if (iconCandidateModalOpen.value) {
+      closeIconCandidates();
+      return;
+    }
     if (iconPickerOpen.value) {
       iconPickerOpen.value = false;
       return;
@@ -572,6 +649,7 @@ watch(
       void nextTick(() => nameInput.value?.focus());
     } else {
       iconPickerOpen.value = false;
+      clearIconCandidateState(true);
       unlockBody();
     }
   },

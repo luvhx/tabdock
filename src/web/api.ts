@@ -7,6 +7,7 @@ import type {
   Group,
   IconSearchResponse,
   LineMode,
+  LocalIconCandidatesResponse,
   LocalIconResponse,
   StatusResponse,
   Tag,
@@ -180,10 +181,23 @@ export const api = {
     });
   },
 
-  async fetchLocalIcon(url: string): Promise<LocalIconResponse> {
-    return apiFetch<LocalIconResponse>('/api/admin/icons/fetch', {
+  async fetchLocalIconCandidates(url: string): Promise<LocalIconCandidatesResponse> {
+    return apiFetch<LocalIconCandidatesResponse>('/api/admin/icons/fetch', {
       method: 'POST',
       body: { url },
+    });
+  },
+
+  async saveLocalIconCandidate(token: string, index: number): Promise<LocalIconResponse> {
+    return apiFetch<LocalIconResponse>(
+      `/api/admin/icons/candidates/${encodeURIComponent(token)}/${index}`,
+      { method: 'POST' },
+    );
+  },
+
+  async discardLocalIconCandidates(token: string): Promise<void> {
+    await apiFetch<void>(`/api/admin/icons/candidates/${encodeURIComponent(token)}`, {
+      method: 'DELETE',
     });
   },
 

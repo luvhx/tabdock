@@ -60,9 +60,19 @@ describe('LocalIconStore', () => {
         );
         return;
       }
-      if (request.url === '/icon.svg') {
+      if (request.url === '/icon.svg' || request.url === '/icon.svg?v=2') {
         response.writeHead(200, { 'Content-Type': 'image/svg+xml' });
         response.end(safeSvg);
+        return;
+      }
+      if (request.url === '/multi') {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        response.end(
+          '<!doctype html><html><head>' +
+            '<link rel="icon" href="/icon.svg" sizes="32x32">' +
+            '<link rel="apple-touch-icon" href="/icon.svg?v=2" sizes="180x180">' +
+            '</head><body>multi</body></html>',
+        );
         return;
       }
       response.writeHead(404);
@@ -74,9 +84,24 @@ describe('LocalIconStore', () => {
       if (!address || typeof address === 'string') {
         throw new Error('test server did not bind');
       }
-      const saved = await store.fetchFromUrl(`http://127.0.0.1:${address.port}/page`);
+      const fetched = await store.fetchCandidates(`http://127.0.0.1:${address.port}/page`);
+      expect(fetched.candidates).toHaveLength(1);
+      expect(fetched.candidates[0]).toMatchObject({ label: 'SVG 站点图标', type: 'image/svg+xml' });
+      expect(store.getCandidate(fetched.token, 0)?.contentType).toBe('image/svg+xml');
+      const saved = store.saveCandidate(fetched.token, 0);
       expect(saved.iconUrl).toContain('/api/public/icons/local/127-0-0-1--');
       expect(store.search('127').total).toBe(1);
+
+      const multiple = await store.fetchCandidates(`http://127.0.0.1:${address.port}/multi`);
+      expect(multiple.candidates).toHaveLength(2);
+      expect(multiple.candidates[0]?.label).toBe('Apple Touch Icon');
+      expect(multiple.candidates[1]?.label).toBe('SVG 站点图标');
+      expect(store.saveCandidate(multiple.token, 1).iconUrl).toContain('/api/public/icons/local/127-0-0-1--');
+      expect(store.getCandidate(multiple.token, 0)).toBeNull();
+
+      const discarded = await store.fetchCandidates(`http://127.0.0.1:${address.port}/page`);
+      store.discardCandidates(discarded.token);
+      expect(store.getCandidate(discarded.token, 0)).toBeNull();
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

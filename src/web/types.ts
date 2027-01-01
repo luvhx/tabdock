@@ -67,6 +67,19 @@ export interface LocalIconResponse {
   name: string;
 }
 
+export interface LocalIconCandidate {
+  index: number;
+  label: string;
+  type: string;
+  sizes: string;
+  previewUrl: string;
+}
+
+export interface LocalIconCandidatesResponse {
+  token: string;
+  candidates: LocalIconCandidate[];
+}
+
 export interface HostInfo {
   hostname: string;
   os: string;

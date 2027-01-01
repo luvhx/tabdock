@@ -7,6 +7,10 @@ const MAX_ICON_BYTES = 2 * 1024 * 1024;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const ICON_FETCH_TIMEOUT_MS = 12_000;
 const PAGE_FETCH_TIMEOUT_MS = 12_000;
+const MAX_CANDIDATES = 8;
+const MAX_CANDIDATE_ATTEMPTS = 12;
+const PENDING_TTL_MS = 10 * 60 * 1000;
+const MAX_PENDING_SETS = 8;
 const ICON_EXTENSIONS = new Set(['svg', 'png', 'jpg', 'jpeg', 'webp', 'ico', 'gif']);
 const ICON_CONTENT_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
@@ -23,9 +27,43 @@ export interface LocalIconResult {
   name: string;
 }
 
+export interface LocalIconCandidate {
+  index: number;
+  label: string;
+  type: string;
+  sizes: string;
+  previewUrl: string;
+}
+
+export interface LocalIconCandidateSet {
+  token: string;
+  candidates: LocalIconCandidate[];
+}
+
 interface DetectedIcon {
   ext: string;
   contentType: string;
+}
+
+interface CandidateDescriptor {
+  url: string;
+  label: string;
+  sizes: string;
+  score: number;
+}
+
+interface StoredCandidate {
+  label: string;
+  sizes: string;
+  type: string;
+  ext: string;
+  buffer: Buffer;
+}
+
+interface PendingCandidateSet {
+  candidates: StoredCandidate[];
+  nameHint: string;
+  expiresAt: number;
 }
 
 function isPng(buffer: Buffer): boolean {
@@ -173,8 +211,8 @@ function parseHtmlAttributes(tag: string): Record<string, string> {
   return attributes;
 }
 
-function extractIconCandidates(html: string, baseUrl: string): string[] {
-  const scored = new Map<string, number>();
+function extractIconCandidates(html: string, baseUrl: string): CandidateDescriptor[] {
+  const candidates = new Map<string, CandidateDescriptor>();
   const linkPattern = /<link\b[^>]*>/gi;
   let match: RegExpExecArray | null;
   while ((match = linkPattern.exec(html))) {
@@ -194,31 +232,49 @@ function extractIconCandidates(html: string, baseUrl: string): string[] {
       continue;
     }
     const type = (attributes.type ?? '').toLowerCase();
+    const isSvg = type.includes('svg') || resolved.pathname.toLowerCase().endsWith('.svg');
     let score = rel.includes('apple-touch-icon') ? 30 : 10;
-    if (type.includes('svg') || resolved.pathname.toLowerCase().endsWith('.svg')) {
+    if (isSvg) {
       score += 8;
     }
     const sizes = [...(attributes.sizes ?? '').matchAll(/(\d+)x(\d+)/gi)];
     const largest = sizes.reduce((max, item) => Math.max(max, Number(item[1])), 0);
     score += Math.min(largest, 512) / 128;
-    const existing = scored.get(resolved.href);
-    if (existing === undefined || score > existing) {
-      scored.set(resolved.href, score);
+    const label = rel.includes('apple-touch-icon')
+      ? 'Apple Touch Icon'
+      : isSvg
+        ? 'SVG 站点图标'
+        : '站点图标';
+    const descriptor: CandidateDescriptor = {
+      url: resolved.href,
+      label,
+      sizes: (attributes.sizes ?? '').trim(),
+      score,
+    };
+    const existing = candidates.get(resolved.href);
+    if (!existing || descriptor.score > existing.score) {
+      candidates.set(resolved.href, descriptor);
     }
   }
-  const fallback = new URL('/favicon.ico', baseUrl).href;
-  const apple = new URL('/apple-touch-icon.png', baseUrl).href;
-  const candidates = [...scored.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .map(([url]) => url);
-  for (const url of [apple, fallback]) {
-    if (!candidates.includes(url)) {
-      candidates.push(url);
-    }
-  }
-  return candidates;
+  return [...candidates.values()].sort((left, right) => right.score - left.score);
 }
 
+function fallbackIconCandidates(baseUrl: string): CandidateDescriptor[] {
+  return [
+    {
+      url: new URL('/apple-touch-icon.png', baseUrl).href,
+      label: 'apple-touch-icon.png',
+      sizes: '',
+      score: 0,
+    },
+    {
+      url: new URL('/favicon.ico', baseUrl).href,
+      label: 'favicon.ico',
+      sizes: '',
+      score: 0,
+    },
+  ];
+}
 async function fetchWithTimeout(
   url: string,
   init: Parameters<typeof fetch>[1] = {},
@@ -241,7 +297,45 @@ async function readLimitedBody(response: Response, maxBytes: number): Promise<Bu
   return buffer;
 }
 
+async function fetchIconCandidate(descriptor: CandidateDescriptor): Promise<StoredCandidate> {
+  const response = await fetchWithTimeout(
+    descriptor.url,
+    { headers: { Accept: 'image/*,*/*;q=0.5', 'User-Agent': 'TabQuay/2.0' } },
+    PAGE_FETCH_TIMEOUT_MS,
+  );
+  if (!response.ok) {
+    throw new Error(`图标地址返回 HTTP ${response.status}`);
+  }
+  const buffer = await readLimitedBody(response, MAX_ICON_BYTES);
+  const detected = detectIcon(buffer);
+  if (!detected) {
+    throw new Error('图标地址返回的内容不是支持的图标');
+  }
+  return {
+    label: descriptor.label,
+    sizes: descriptor.sizes,
+    type: detected.contentType,
+    ext: detected.ext,
+    buffer,
+  };
+}
+
+async function validateIconCandidates(descriptors: CandidateDescriptor[]): Promise<StoredCandidate[]> {
+  const results = await Promise.all(
+    descriptors.slice(0, MAX_CANDIDATE_ATTEMPTS).map(async (descriptor) => {
+      try {
+        return await fetchIconCandidate(descriptor);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return results.filter((candidate): candidate is StoredCandidate => candidate !== null).slice(0, MAX_CANDIDATES);
+}
+
 export class LocalIconStore {
+  private readonly pendingCandidates = new Map<string, PendingCandidateSet>();
+
   constructor(private readonly directory: string) {}
 
   private ensureDirectory(): void {
@@ -323,10 +417,46 @@ export class LocalIconStore {
     return { icons, total: matches.length };
   }
 
-  async fetchFromUrl(url: string, nameHint = ''): Promise<LocalIconResult> {
+  private prunePendingCandidates(): void {
+    const now = Date.now();
+    for (const [token, pending] of this.pendingCandidates) {
+      if (pending.expiresAt <= now) {
+        this.pendingCandidates.delete(token);
+      }
+    }
+  }
+
+  private rememberCandidates(candidates: StoredCandidate[], nameHint: string): LocalIconCandidateSet {
+    this.prunePendingCandidates();
+    while (this.pendingCandidates.size >= MAX_PENDING_SETS) {
+      const oldest = this.pendingCandidates.keys().next().value;
+      if (!oldest) {
+        break;
+      }
+      this.pendingCandidates.delete(oldest);
+    }
+    const token = randomUUID().replace(/-/g, '');
+    this.pendingCandidates.set(token, {
+      candidates,
+      nameHint,
+      expiresAt: Date.now() + PENDING_TTL_MS,
+    });
+    return {
+      token,
+      candidates: candidates.map((candidate, index) => ({
+        index,
+        label: candidate.label,
+        type: candidate.type,
+        sizes: candidate.sizes,
+        previewUrl: `/api/admin/icons/candidates/${token}/${index}`,
+      })),
+    };
+  }
+
+  async fetchCandidates(url: string, nameHint = ''): Promise<LocalIconCandidateSet> {
     const target = new URL(url);
     const hostName = target.hostname;
-    const hostLabel = hostName.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const hostLabel = hostName.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'icon';
     let response: Response;
     try {
       response = await fetchWithTimeout(
@@ -350,39 +480,61 @@ export class LocalIconStore {
     const directIcon = detectIcon(pageBuffer);
     if (directIcon) {
       const hint = safeBaseName(nameHint) || hostLabel;
-      return this.writeIcon(pageBuffer, directIcon.ext, hint);
+      return this.rememberCandidates(
+        [
+          {
+            label: '标签 URL 图片',
+            sizes: '',
+            type: directIcon.contentType,
+            ext: directIcon.ext,
+            buffer: pageBuffer,
+          },
+        ],
+        hint,
+      );
     }
     const html = pageBuffer.toString('utf8');
     if (!/<html[\s>]|<link\b|<body[\s>]/i.test(html)) {
       throw new Error('标签 URL 未返回网页或支持的图片');
     }
     const finalUrl = response.url || target.href;
-    const candidates = extractIconCandidates(html, finalUrl);
-    let lastError: unknown;
-    for (const candidate of candidates) {
-      try {
-        const iconResponse = await fetchWithTimeout(
-          candidate,
-          { headers: { Accept: 'image/*,*/*;q=0.5', 'User-Agent': 'TabQuay/2.0' } },
-          PAGE_FETCH_TIMEOUT_MS,
-        );
-        if (!iconResponse.ok) {
-          continue;
-        }
-        const iconBuffer = await readLimitedBody(iconResponse, MAX_ICON_BYTES);
-        const icon = detectIcon(iconBuffer);
-        if (!icon) {
-          continue;
-        }
-        const hint = safeBaseName(nameHint) || hostLabel;
-        return this.writeIcon(iconBuffer, icon.ext, hint);
-      } catch (caught) {
-        lastError = caught;
-      }
+    const explicit = extractIconCandidates(html, finalUrl);
+    let candidates = explicit.length ? await validateIconCandidates(explicit) : [];
+    if (!candidates.length) {
+      candidates = await validateIconCandidates(fallbackIconCandidates(finalUrl));
     }
-    if (lastError instanceof Error && lastError.message.includes('过大')) {
-      throw lastError;
+    if (!candidates.length) {
+      throw new Error('未在标签页面找到可用图标');
     }
-    throw new Error('未在标签页面找到可用图标');
+    const hint = safeBaseName(nameHint) || hostLabel;
+    return this.rememberCandidates(candidates, hint);
   }
+
+  getCandidate(token: string, index: number): { body: Buffer; contentType: string } | null {
+    this.prunePendingCandidates();
+    const pending = this.pendingCandidates.get(token);
+    if (!pending || !Number.isInteger(index) || index < 0 || index >= pending.candidates.length) {
+      return null;
+    }
+    const candidate = pending.candidates[index]!;
+    return { body: candidate.buffer, contentType: candidate.type };
+  }
+
+  saveCandidate(token: string, index: number): LocalIconResult {
+    this.prunePendingCandidates();
+    const pending = this.pendingCandidates.get(token);
+    if (!pending || !Number.isInteger(index) || index < 0 || index >= pending.candidates.length) {
+      throw new Error('候选图标已过期，请重新获取');
+    }
+    const candidate = pending.candidates[index]!;
+    const result = this.writeIcon(candidate.buffer, candidate.ext, pending.nameHint);
+    this.pendingCandidates.delete(token);
+    return result;
+  }
+
+  discardCandidates(token: string): void {
+    this.prunePendingCandidates();
+    this.pendingCandidates.delete(token);
+  }
+
 }
