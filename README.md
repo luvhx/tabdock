@@ -20,11 +20,16 @@ TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧
 | --- |
 | ![标签管理](docs/screenshots/tags.png) |
 
+| 本地图标上传 / 从标签 URL 获取 | 本地图标库 |
+| --- | --- |
+| ![本地图标](docs/screenshots/local-icons.png) | ![本地图标库](docs/screenshots/local-icon-library.png) |
+
 ## 主要特性
 
 - 标签支持名称、自定义图标 URL、主备两个线路 URL；
 - 分组独立于标签管理并支持拖拽排序；标签和分组都可以拖拽排序，侧边栏和总览快捷方式按分组展示；
 - 标签编辑页可搜索 Iconify 与 Dashboard Icons 图标库，选择图标后自动填入在线图标 URL；
+- 标签支持上传本地图标或从标签 URL 获取图标，图标文件保存在服务端并持久化；
 - 全局“主线路 / 备用线路”切换，所有标签、iframe 和 HTTP 探测同时跟随；
 - 总览页展示同机 1Panel 的宿主机状态、容器状态、标签快捷方式和服务状态；
 - 支持自定义 Logo URL、全局面板名称、全局背景图片、主题色、明暗模式、毛玻璃和可调节宽度的侧边栏；
@@ -119,7 +124,7 @@ docker compose logs -f panel
 固定镜像版本：
 
 ```env
-TABQUAY_TAG=2.3.1
+TABQUAY_TAG=2.4.0
 ```
 
 默认只监听宿主机 `127.0.0.1:8090`。首次验证：
@@ -188,6 +193,14 @@ server {
 - 搜索由面板后端代理请求 Iconify 和 Dashboard Icons 并缓存，需要服务器能够访问外网；
 - 已识别的 Iconify / Dashboard Icons 图标在面板内通过同源缓存代理显示；自定义外部图标 URL 仍由浏览器直接加载；
 - 图标来源与许可由各图标库提供，请遵守对应许可。
+
+本地图标：
+
+- 点击“上传本地图标”可以选择 SVG、PNG、JPEG、WebP、ICO 或 GIF 文件，单个文件不超过 2MB；
+- 点击“从标签 URL 获取”会请求当前主线路 URL，从页面 `<link rel="icon">` 或常见的 `/apple-touch-icon.png`、`/favicon.ico` 中提取图标；如果 URL 本身就是图片也会直接保存；目标站点需要登录或无法被服务器访问时可能获取失败；
+- 文件保存在服务端 `/app/data/icons/`，重启后仍然保留；
+- 标签编辑的图标库中可以切换到“本地图标”分组，选择之前上传或获取的图标；
+- 本地图标引用使用 `/api/public/icons/local/<文件名>`，配置保存在 `data/config.json`，所有设备共享。
 
 分组行为：
 
@@ -274,13 +287,14 @@ services:
 
 ## 数据与备份
 
-配置保存在 Docker 命名卷中的 `/app/data/config.json`。备份：
+配置保存在 Docker 命名卷中的 `/app/data/config.json`，本地图标保存在 `/app/data/icons/`。备份：
 
 ```bash
 docker compose cp panel:/app/data/config.json ./config.backup.json
+docker compose cp panel:/app/data/icons ./icons.backup
 ```
 
-恢复时把文件复制回容器 `/app/data/config.json` 并重启。不要频繁手工编辑该文件；服务会在内存中维护配置并原子写入。
+恢复时把配置和图标文件夹复制回容器 `/app/data/` 并重启。不要频繁手工编辑配置文件；服务会在内存中维护配置并原子写入。
 
 配置当前为 v2：
 
@@ -319,6 +333,7 @@ Vite 在 `5173` 启动，并把 `/api` 代理到本地 `8090`。生产/测试请
 - 配置持久化、排序、删除、设置保存和 v1/v2 迁移；
 - 标签、分组和站点标识设置的数据校验；
 - 图标库搜索、Dashboard Icons 匹配和图标代理路径映射；
+- 本地图标格式校验、上传/读取、搜索、SVG 安全检查和标签页面图标提取；
 - 主题和背景 URL 工具。
 
 本地联调可以运行伪 1Panel 服务：

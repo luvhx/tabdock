@@ -79,7 +79,7 @@ export const tagInputSchema = z
   .object({
     name: nameSchema,
     groupId: groupIdSchema,
-    iconUrl: optionalUrl,
+    iconUrl: optionalLogoUrl,
     urlPrimary: requiredUrl,
     urlBackup: optionalUrl,
     statusMode: statusModeSchema,
@@ -107,7 +107,7 @@ const legacyTagInputSchema = z
   .object({
     name: nameSchema,
     group: legacyGroupSchema,
-    iconUrl: optionalUrl,
+    iconUrl: optionalLogoUrl,
     urlPrimary: requiredUrl,
     urlBackup: optionalUrl,
     statusMode: statusModeSchema,

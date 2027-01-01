@@ -2614,6 +2614,17 @@ body.is-sort-dragging {
   cursor: not-allowed;
 }
 
+.icon-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-action-row .field-action {
+  margin-left: 0;
+}
+
 .icon-library-backdrop {
   z-index: 120;
   align-items: center;

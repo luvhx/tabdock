@@ -7,6 +7,7 @@ import type {
   Group,
   IconSearchResponse,
   LineMode,
+  LocalIconResponse,
   StatusResponse,
   Tag,
   TagInput,
@@ -35,6 +36,8 @@ export function getCsrfToken(): string {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  rawBody?: BodyInit;
+  contentType?: string;
   skipAuthRedirect?: boolean;
   withCsrf?: boolean;
   signal?: AbortSignal;
@@ -51,8 +54,15 @@ function redirectToLogin(): void {
 async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (options.body !== undefined) {
+  let body: BodyInit | undefined;
+  if (options.rawBody !== undefined) {
+    body = options.rawBody;
+    if (options.contentType) {
+      headers['Content-Type'] = options.contentType;
+    }
+  } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(options.body);
   }
   if (method !== 'GET' && options.withCsrf !== false && csrfToken) {
     headers['X-CSRF-Token'] = csrfToken;
@@ -63,7 +73,7 @@ async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<
     response = await fetch(path, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body,
       credentials: 'same-origin',
       signal: options.signal,
     });
@@ -159,6 +169,22 @@ export const api = {
   ): Promise<IconSearchResponse> {
     const params = new URLSearchParams({ query, library, limit: String(limit) });
     return apiFetch<IconSearchResponse>(`/api/icons/search?${params.toString()}`, { signal });
+  },
+
+  async uploadLocalIcon(file: File): Promise<LocalIconResponse> {
+    const params = new URLSearchParams({ filename: file.name });
+    return apiFetch<LocalIconResponse>(`/api/admin/icons/upload?${params.toString()}`, {
+      method: 'POST',
+      rawBody: file,
+      contentType: file.type || 'application/octet-stream',
+    });
+  },
+
+  async fetchLocalIcon(url: string): Promise<LocalIconResponse> {
+    return apiFetch<LocalIconResponse>('/api/admin/icons/fetch', {
+      method: 'POST',
+      body: { url },
+    });
   },
 
   async setBackgroundUrl(backgroundUrl: string): Promise<BackgroundSettingResponse> {

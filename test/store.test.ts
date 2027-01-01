@@ -58,6 +58,18 @@ describe('tag validation', () => {
     expect(tagInputSchema.safeParse({ ...baseInput, urlBackup: '' }).success).toBe(true);
   });
 
+  it('allows local icon paths while rejecting protocol-relative icon URLs', () => {
+    expect(
+      tagInputSchema.safeParse({
+        ...baseInput,
+        iconUrl: '/api/public/icons/local/icon--12345678.png',
+      }).success,
+    ).toBe(true);
+    expect(tagInputSchema.safeParse({ ...baseInput, iconUrl: '//example.com/icon.png' }).success).toBe(
+      false,
+    );
+  });
+
   it('defaults the group to null for older clients', () => {
     const legacy = { ...baseInput } as Partial<TagInput>;
     delete legacy.groupId;

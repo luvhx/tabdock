@@ -12,7 +12,7 @@
             class="icon-button"
             title="关闭"
             aria-label="关闭"
-            :disabled="saving"
+            :disabled="saving || iconBusy"
             @click="requestClose"
           >
             <X :size="19" />
@@ -42,7 +42,7 @@
                   <button
                     type="button"
                     class="field-action"
-                    :disabled="saving"
+                    :disabled="saving || iconBusy"
                     @click="iconPickerOpen = true"
                   >
                     <LayoutGrid :size="14" />
@@ -57,9 +57,41 @@
                     placeholder="https://example.com/icon.png"
                     autocomplete="off"
                     aria-label="图标 URL"
-                    :disabled="saving"
+                    :disabled="saving || iconBusy"
                   />
                 </span>
+                <div class="icon-action-row">
+                  <button
+                    type="button"
+                    class="field-action"
+                    :disabled="saving || iconBusy"
+                    @click="openIconUpload"
+                  >
+                    <Loader2 v-if="iconBusyAction === 'upload'" :size="14" class="spin" />
+                    <Upload v-else :size="14" />
+                    上传本地图标
+                  </button>
+                  <button
+                    type="button"
+                    class="field-action"
+                    :disabled="saving || iconBusy"
+                    title="使用当前主线路 URL 获取网站图标"
+                    @click="fetchIconFromTagUrl"
+                  >
+                    <Loader2 v-if="iconBusyAction === 'fetch'" :size="14" class="spin" />
+                    <Download v-else :size="14" />
+                    从标签 URL 获取
+                  </button>
+                  <input
+                    ref="iconFileInput"
+                    type="file"
+                    accept=".svg,.png,.jpg,.jpeg,.webp,.ico,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/x-icon,image/gif"
+                    hidden
+                    @change="handleIconFile"
+                  />
+                </div>
+                <span class="field-hint">上传或从标签 URL 获取的图标会保存到服务端 data/icons。</span>
+                <span v-if="iconActionError" class="field-error" role="alert">{{ iconActionError }}</span>
                 <span v-if="errors.iconUrl" class="field-error">{{ errors.iconUrl }}</span>
               </div>
 
@@ -186,10 +218,15 @@
           </div>
 
           <footer class="modal-footer">
-            <button type="button" class="btn btn-secondary" :disabled="saving" @click="requestClose">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :disabled="saving || iconBusy"
+              @click="requestClose"
+            >
               取消
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="saving">
+            <button type="submit" class="btn btn-primary" :disabled="saving || iconBusy">
               <Loader2 v-if="saving" :size="17" class="spin" />
               <Check v-else :size="17" />
               <span>{{ editing ? '保存修改' : '添加标签' }}</span>
@@ -216,12 +253,15 @@ import {
   AlertTriangle,
   Check,
   Circle,
+  Download,
   Globe2,
   LayoutGrid,
   Loader2,
   Server,
+  Upload,
   X,
 } from '@lucide/vue';
+import { api, ApiError } from '../api';
 import type { Group, OnePanelContainerOption, Tag, TagInput } from '../types';
 import { isHttpUrl } from '../utils';
 import IconLibraryModal from './IconLibraryModal.vue';
@@ -267,6 +307,10 @@ const errors = reactive<Record<string, string>>({});
 const manualContainers = ref('');
 const nameInput = ref<HTMLInputElement | null>(null);
 const iconPickerOpen = ref(false);
+const iconFileInput = ref<HTMLInputElement | null>(null);
+const iconBusy = ref(false);
+const iconBusyAction = ref<'upload' | 'fetch' | null>(null);
+const iconActionError = ref('');
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -294,6 +338,7 @@ function resetForm(): void {
     delete errors[key];
   }
   manualContainers.value = '';
+  iconActionError.value = '';
 
   if (props.editing) {
     form.name = props.editing.name;
@@ -327,8 +372,13 @@ function validate(): boolean {
   if (form.groupId && !props.groups.some((group) => group.id === form.groupId)) {
     errors.groupId = '分组不存在';
   }
-  if (form.iconUrl.trim() && !isHttpUrl(form.iconUrl.trim())) {
-    errors.iconUrl = '请输入 http:// 或 https:// 开头的图标地址';
+  const iconUrlValue = form.iconUrl.trim();
+  if (
+    iconUrlValue &&
+    !isHttpUrl(iconUrlValue) &&
+    !(iconUrlValue.startsWith('/') && !iconUrlValue.startsWith('//'))
+  ) {
+    errors.iconUrl = '请输入 http://、https:// 或 / 开头的图标地址';
   }
   if (!isHttpUrl(form.urlPrimary.trim())) {
     errors.urlPrimary = '请输入 http:// 或 https:// 开头的主线路地址';
@@ -355,7 +405,7 @@ function collectContainers(): string[] {
 }
 
 function submit(): void {
-  if (props.saving || !validate()) {
+  if (props.saving || iconBusy.value || !validate()) {
     return;
   }
 
@@ -373,13 +423,77 @@ function submit(): void {
 function applyIconUrl(url: string): void {
   form.iconUrl = url;
   delete errors.iconUrl;
+  iconActionError.value = '';
   iconPickerOpen.value = false;
 }
 
 function requestClose(): void {
-  if (!props.saving) {
+  if (!props.saving && !iconBusy.value) {
     iconPickerOpen.value = false;
     emit('close');
+  }
+}
+
+function iconOperationError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+function openIconUpload(): void {
+  if (props.saving || iconBusy.value) {
+    return;
+  }
+  iconActionError.value = '';
+  iconFileInput.value?.click();
+}
+
+async function handleIconFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || props.saving || iconBusy.value) {
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    iconActionError.value = '图标文件不能超过 2MB';
+    return;
+  }
+  iconActionError.value = '';
+  iconBusy.value = true;
+  iconBusyAction.value = 'upload';
+  try {
+    const response = await api.uploadLocalIcon(file);
+    applyIconUrl(response.iconUrl);
+  } catch (caught) {
+    iconActionError.value = iconOperationError(caught, '上传图标失败');
+  } finally {
+    iconBusy.value = false;
+    iconBusyAction.value = null;
+  }
+}
+
+async function fetchIconFromTagUrl(): Promise<void> {
+  if (props.saving || iconBusy.value) {
+    return;
+  }
+  const url = form.urlPrimary.trim();
+  if (!isHttpUrl(url)) {
+    iconActionError.value = '请先填写有效的主线路 URL';
+    return;
+  }
+  iconActionError.value = '';
+  iconBusy.value = true;
+  iconBusyAction.value = 'fetch';
+  try {
+    const response = await api.fetchLocalIcon(url);
+    applyIconUrl(response.iconUrl);
+  } catch (caught) {
+    iconActionError.value = iconOperationError(caught, '获取标签图标失败');
+  } finally {
+    iconBusy.value = false;
+    iconBusyAction.value = null;
   }
 }
 
@@ -442,7 +556,7 @@ function onKeydown(event: KeyboardEvent): void {
       iconPickerOpen.value = false;
       return;
     }
-    if (!props.saving) {
+    if (!props.saving && !iconBusy.value) {
       requestClose();
     }
   }
@@ -462,6 +576,15 @@ watch(
     }
   },
   { immediate: true },
+);
+
+watch(
+  () => form.iconUrl,
+  () => {
+    if (iconActionError.value) {
+      iconActionError.value = '';
+    }
+  },
 );
 
 onMounted(() => {

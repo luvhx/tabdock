@@ -46,7 +46,7 @@ export interface BrandingResponse {
   logoUrl: string;
 }
 
-export type IconSource = 'iconify' | 'dashboard-icons';
+export type IconSource = 'iconify' | 'dashboard-icons' | 'local';
 
 export interface IconSearchItem {
   id: string;
@@ -60,6 +60,11 @@ export interface IconSearchItem {
 export interface IconSearchResponse {
   icons: IconSearchItem[];
   total: number;
+}
+
+export interface LocalIconResponse {
+  iconUrl: string;
+  name: string;
 }
 
 export interface HostInfo {

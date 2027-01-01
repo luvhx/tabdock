@@ -14,7 +14,9 @@ import {
   isValidDashboardIcon,
   isValidIconifyIcon,
   searchIcons,
+  type IconSearchItem,
 } from './icons.js';
+import { LocalIconStore } from './localIcons.js';
 import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
@@ -25,6 +27,7 @@ import {
   lineModeUpdateSchema,
   loginSchema,
   reorderSchema,
+  isHttpUrl,
   tagInputSchema,
 } from './schemas.js';
 import type { AuthResponse, BootstrapResponse, BrandingResponse } from './types.js';
@@ -120,6 +123,7 @@ function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
 
 export function createApp(deps: AppDependencies): express.Express {
   const { env, store, status } = deps;
+  const localIcons = new LocalIconStore(path.join(env.dataDir, 'icons'));
   const app = express();
   const webDistDir = env.webDistDir;
   const indexFile = path.join(webDistDir, 'index.html');
@@ -307,6 +311,24 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
 
+  app.get(
+    '/api/public/icons/local/:file',
+    route((req, res) => {
+      const icon = localIcons.read(routeParam(req, 'file'));
+      if (!icon) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader('Content-Type', icon.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+      );
+      res.send(icon.body);
+    }),
+  );
+
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -429,19 +451,78 @@ export function createApp(deps: AppDependencies): express.Express {
         throw new HttpError(400, '搜索关键词不能超过 80 个字符');
       }
       const library = typeof req.query.library === 'string' ? req.query.library : 'all';
-      if (!isSupportedIconLibrary(library)) {
+      if (library !== 'local' && !isSupportedIconLibrary(library)) {
         throw new HttpError(400, '不支持的图标库');
       }
       const rawLimit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 72;
       const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 96) : 72;
+      if (library === 'local') {
+        res.json(localIcons.search(query, limit));
+        return;
+      }
       if (!query) {
         res.json({ icons: [], total: 0 });
         return;
       }
       try {
-        res.json(await searchIcons(query, library, limit));
+        const online = await searchIcons(query, library, limit);
+        if (library !== 'all') {
+          res.json(online);
+          return;
+        }
+        const local = localIcons.search(query, limit);
+        if (!local.icons.length) {
+          res.json(online);
+          return;
+        }
+        const merged: IconSearchItem[] = [];
+        for (let index = 0; index < Math.max(local.icons.length, online.icons.length); index += 1) {
+          if (local.icons[index]) {
+            merged.push(local.icons[index]!);
+          }
+          if (online.icons[index]) {
+            merged.push(online.icons[index]!);
+          }
+          if (merged.length >= limit) {
+            break;
+          }
+        }
+        res.json({ icons: merged.slice(0, limit), total: local.total + online.total });
       } catch (error) {
         throw new HttpError(502, error instanceof Error ? error.message : '无法获取在线图标');
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/icons/upload',
+    express.raw({ type: () => true, limit: '2mb' }),
+    route(async (req, res) => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new HttpError(400, '请选择要上传的图标文件');
+      }
+      const filename = typeof req.query.filename === 'string' ? req.query.filename : 'icon';
+      try {
+        const icon = localIcons.save(req.body, filename);
+        res.status(201).json(icon);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '保存图标失败');
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/icons/fetch',
+    route(async (req, res) => {
+      const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      if (!isHttpUrl(url)) {
+        throw new HttpError(400, '请输入有效的 http:// 或 https:// 标签地址');
+      }
+      try {
+        const icon = await localIcons.fetchFromUrl(url);
+        res.status(201).json(icon);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '获取标签图标失败');
       }
     }),
   );
@@ -635,6 +716,15 @@ export function createApp(deps: AppDependencies): express.Express {
       }
       if (error instanceof SyntaxError && 'body' in error) {
         res.status(400).json({ error: '请求体不是有效的 JSON' });
+        return;
+      }
+      if (
+        error &&
+        typeof error === 'object' &&
+        'type' in error &&
+        (error as { type?: unknown }).type === 'entity.too.large'
+      ) {
+        res.status(413).json({ error: '请求体过大，图标文件不能超过 2MB' });
         return;
       }
 

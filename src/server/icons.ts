@@ -1,4 +1,4 @@
-export type IconSource = 'iconify' | 'dashboard-icons';
+export type IconSource = 'iconify' | 'dashboard-icons' | 'local';
 
 export interface IconSearchItem {
   id: string;
@@ -70,7 +70,7 @@ let dashboardCatalogExpiresAt = 0;
 let dashboardCatalogPromise: Promise<DashboardIconEntry[]> | null = null;
 const iconCache = new Map<string, CachedIcon>();
 
-function normalizeSearchTerm(value: string): string {
+export function normalizeSearchTerm(value: string): string {
   return value
     .normalize('NFKD')
     .toLowerCase()

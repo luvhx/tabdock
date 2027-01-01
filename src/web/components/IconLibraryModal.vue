@@ -11,8 +11,8 @@
         >
           <header class="modal-header">
             <div>
-              <h2 id="icon-library-title">在线图标</h2>
-              <p class="icon-library-subtitle">搜索 Iconify 与 Dashboard Icons 收录的开源图标库，选中后直接填入图标 URL</p>
+              <h2 id="icon-library-title">选择图标</h2>
+              <p class="icon-library-subtitle">搜索 Iconify、Dashboard Icons 或本地图标，选中后直接填入图标 URL</p>
             </div>
             <button type="button" class="icon-button" title="关闭" aria-label="关闭" @click="close">
               <X :size="19" />
@@ -103,9 +103,7 @@
             </template>
             <div v-else class="icon-library-state">
               <Search :size="22" />
-              <span>
-                {{ query.trim() ? '没有找到匹配的图标，试试其他关键词或图标库。' : '输入关键词开始搜索' }}
-              </span>
+              <span>{{ emptyMessage }}</span>
             </div>
           </div>
 
@@ -115,7 +113,7 @@
               <a href="https://iconify.design/" target="_blank" rel="noopener noreferrer">Iconify</a>
               和
               <a href="https://dashboardicons.com/" target="_blank" rel="noopener noreferrer">Dashboard Icons</a>
-              及其上游图标库，请遵守各自许可。
+              及其上游图标库；本地图标保存在服务端 data/icons。请遵守各自图标许可。
             </p>
             <button type="button" class="btn btn-secondary" @click="close">取消</button>
           </footer>
@@ -126,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { AlertTriangle, Loader2, RefreshCw, Search, X } from '@lucide/vue';
 import { api } from '../api';
 import type { IconSearchItem } from '../types';
@@ -138,6 +136,10 @@ interface LibraryGroup {
 }
 
 const LIBRARY_GROUPS: LibraryGroup[] = [
+  {
+    label: '本地图标',
+    items: [{ value: 'local', label: '全部本地图标' }],
+  },
   {
     label: '自托管应用',
     items: [{ value: 'dashboard-icons', label: 'Dashboard Icons' }],
@@ -196,6 +198,15 @@ const error = ref('');
 const failedPreviews = ref<Record<string, boolean>>({});
 let searchTimer: number | undefined;
 let activeController: AbortController | null = null;
+const emptyMessage = computed(() => {
+  if (query.value.trim()) {
+    return '没有找到匹配的图标，试试其他关键词或图标库。';
+  }
+  if (library.value === 'local') {
+    return '还没有本地图标，请先在标签编辑弹窗上传或从标签 URL 获取。';
+  }
+  return '输入关键词开始搜索';
+});
 
 function initialSearchQuery(): string {
   const candidate = props.initialQuery.trim();
@@ -224,7 +235,7 @@ function scheduleSearch(): void {
 
 async function runSearch(): Promise<void> {
   const term = query.value.trim();
-  if (!term || !props.open) {
+  if ((!term && library.value !== 'local') || !props.open) {
     return;
   }
   activeController?.abort();
@@ -272,7 +283,7 @@ function close(): void {
 }
 
 watch(query, (value) => {
-  if (!value.trim()) {
+  if (!value.trim() && library.value !== 'local') {
     cancelPending();
     icons.value = [];
     total.value = 0;
@@ -283,9 +294,14 @@ watch(query, (value) => {
 });
 
 watch(library, () => {
-  if (query.value.trim()) {
-    scheduleSearch();
+  if (!query.value.trim() && library.value !== 'local') {
+    cancelPending();
+    icons.value = [];
+    total.value = 0;
+    error.value = '';
+    return;
   }
+  scheduleSearch();
 });
 
 watch(
