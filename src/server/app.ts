@@ -10,6 +10,8 @@ import type { AppEnv } from './env.js';
 import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
+  groupInputSchema,
+  groupReorderSchema,
   lineModeUpdateSchema,
   loginSchema,
   reorderSchema,
@@ -311,6 +313,7 @@ export function createApp(deps: AppDependencies): express.Express {
         csrfToken: req.session?.csrfToken as string,
         panelTitle: env.panelTitle,
         settings: store.getSettings(),
+        groups: store.getGroups(),
         tabs: store.getTabs(),
       };
       res.json(response);
@@ -345,6 +348,9 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/admin/tabs',
     route((req, res) => {
       const input = parseTagOrThrow(req.body);
+      if (input.groupId && !store.getGroup(input.groupId)) {
+        throw new HttpError(400, '输入无效：分组不存在');
+      }
       const tag = store.createTag(input);
       status.handleConfigChanged();
       res.status(201).json(tag);
@@ -359,6 +365,9 @@ export function createApp(deps: AppDependencies): express.Express {
         throw new HttpError(404, '标签不存在');
       }
       const input = parseTagOrThrow(req.body);
+      if (input.groupId && !store.getGroup(input.groupId)) {
+        throw new HttpError(400, '输入无效：分组不存在');
+      }
       const tag = store.updateTag(existing.id, input);
       status.handleConfigChanged();
       res.json(tag);
@@ -382,6 +391,59 @@ export function createApp(deps: AppDependencies): express.Express {
       const input = parseOrThrow(reorderSchema, req.body);
       const tabs = store.reorderTags(input.ids);
       res.json({ tabs });
+    }),
+  );
+
+  app.post(
+    '/api/admin/groups',
+    route((req, res) => {
+      const input = parseOrThrow(groupInputSchema, req.body, '分组');
+      try {
+        const group = store.createGroup(input.name);
+        res.status(201).json(group);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '创建分组失败');
+      }
+    }),
+  );
+
+  app.put(
+    '/api/admin/groups/:id',
+    route((req, res) => {
+      const id = routeParam(req, 'id');
+      if (!store.getGroup(id)) {
+        throw new HttpError(404, '分组不存在');
+      }
+      const input = parseOrThrow(groupInputSchema, req.body, '分组');
+      try {
+        const group = store.updateGroup(id, input.name);
+        res.json(group);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '更新分组失败');
+      }
+    }),
+  );
+
+  app.delete(
+    '/api/admin/groups/:id',
+    route((req, res) => {
+      if (!store.deleteGroup(routeParam(req, 'id'))) {
+        throw new HttpError(404, '分组不存在');
+      }
+      res.status(204).end();
+    }),
+  );
+
+  app.post(
+    '/api/admin/groups/reorder',
+    route((req, res) => {
+      const input = parseOrThrow(groupReorderSchema, req.body, '分组排序');
+      try {
+        const groups = store.reorderGroups(input.ids);
+        res.json({ groups });
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '分组排序失败');
+      }
     }),
   );
 

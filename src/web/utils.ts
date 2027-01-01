@@ -1,4 +1,4 @@
-import type { LineMode, Tag, TagStatusState } from './types';
+import type { Group, LineMode, Tag, TagStatusState } from './types';
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
@@ -83,41 +83,46 @@ export function urlHost(value: string): string {
 }
 
 export interface TagGroup {
+  id: string | null;
   title: string | null;
   tags: Tag[];
 }
 
-export function groupTags(tabs: Tag[]): TagGroup[] {
+export function groupTags(tabs: Tag[], groups: Group[] = []): TagGroup[] {
   if (tabs.length === 0) {
     return [];
   }
 
-  const namedGroups = new Map<string, Tag[]>();
+  const tagsByGroup = new Map<string, Tag[]>();
   const ungrouped: Tag[] = [];
+  const knownGroupIds = new Set(groups.map((group) => group.id));
 
   for (const tag of tabs) {
-    const group = tag.group?.trim() ?? '';
-    if (!group) {
+    if (!tag.groupId || !knownGroupIds.has(tag.groupId)) {
       ungrouped.push(tag);
       continue;
     }
 
-    const existing = namedGroups.get(group);
+    const existing = tagsByGroup.get(tag.groupId);
     if (existing) {
       existing.push(tag);
     } else {
-      namedGroups.set(group, [tag]);
+      tagsByGroup.set(tag.groupId, [tag]);
     }
   }
 
-  const result: TagGroup[] = [...namedGroups].map(([title, groupTabs]) => ({
-    title,
-    tags: groupTabs,
-  }));
+  const result: TagGroup[] = [];
+  for (const group of groups) {
+    const groupTabs = tagsByGroup.get(group.id);
+    if (groupTabs?.length) {
+      result.push({ id: group.id, title: group.name, tags: groupTabs });
+    }
+  }
 
   if (ungrouped.length) {
     result.push({
-      title: namedGroups.size > 0 ? '未分组' : null,
+      id: null,
+      title: result.length > 0 ? '未分组' : null,
       tags: ungrouped,
     });
   }

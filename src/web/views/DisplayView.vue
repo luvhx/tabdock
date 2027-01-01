@@ -18,6 +18,7 @@
     <Sidebar
       :panel-title="panelTitle"
       :tabs="tabs"
+      :groups="groups"
       :statuses="statusMap"
       :active-tab-id="selectedTab?.id ?? null"
       :user="user"
@@ -113,6 +114,7 @@
         <OverviewDashboard
           v-if="!selectedTab"
           :tabs="tabs"
+          :groups="groups"
           :statuses="statusMap"
           :system="systemSnapshot"
           :containers="containersSnapshot"
@@ -180,6 +182,7 @@ const sidebarCollapsed = ref(readSidebarPreference());
 let statusTimer: number | undefined;
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
+const groups = computed(() => bootstrap.value?.groups ?? []);
 const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
 const user = computed(() => bootstrap.value?.user ?? '');
 const lineMode = computed<LineMode>(

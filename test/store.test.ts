@@ -2,19 +2,34 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { tagInputSchema } from '../src/server/schemas.js';
+import { groupInputSchema, tagInputSchema } from '../src/server/schemas.js';
 import { ConfigStore } from '../src/server/store.js';
 import type { TagInput } from '../src/server/types.js';
 
 const baseInput: TagInput = {
   name: 'NAS',
-  group: '家庭服务',
+  groupId: null,
   iconUrl: 'https://example.com/icon.png',
   urlPrimary: 'http://192.168.1.10',
   urlBackup: 'https://nas.example.com',
   statusMode: 'onepanel',
   containers: ['nas', 'nas-db'],
 };
+
+function legacyTag(id: string, name: string, group?: string) {
+  return {
+    id,
+    name,
+    ...(group === undefined ? {} : { group }),
+    iconUrl: '',
+    urlPrimary: 'http://192.168.1.10',
+    urlBackup: '',
+    statusMode: 'none' as const,
+    containers: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
 
 describe('tag validation', () => {
   it('accepts a normal tag payload', () => {
@@ -38,15 +53,30 @@ describe('tag validation', () => {
     expect(tagInputSchema.safeParse({ ...baseInput, urlBackup: '' }).success).toBe(true);
   });
 
-  it('defaults the group to empty for older clients', () => {
+  it('defaults the group to null for older clients', () => {
     const legacy = { ...baseInput } as Partial<TagInput>;
-    delete legacy.group;
-    expect(tagInputSchema.parse(legacy).group).toBe('');
+    delete legacy.groupId;
+    expect(tagInputSchema.parse(legacy).groupId).toBeNull();
   });
 
-  it('rejects a group name longer than 60 characters', () => {
-    const result = tagInputSchema.safeParse({ ...baseInput, group: 'x'.repeat(61) });
+  it('rejects an unknown legacy group field', () => {
+    expect(tagInputSchema.safeParse({ ...baseInput, group: '家庭服务' }).success).toBe(false);
+  });
+
+  it('rejects a group id longer than 100 characters', () => {
+    const result = tagInputSchema.safeParse({ ...baseInput, groupId: 'x'.repeat(101) });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('group validation', () => {
+  it('accepts a normal group payload', () => {
+    expect(groupInputSchema.safeParse({ name: ' 家庭服务 ' }).success).toBe(true);
+  });
+
+  it('rejects empty and overly long group names', () => {
+    expect(groupInputSchema.safeParse({ name: '   ' }).success).toBe(false);
+    expect(groupInputSchema.safeParse({ name: 'x'.repeat(61) }).success).toBe(false);
   });
 });
 
@@ -63,24 +93,34 @@ describe('ConfigStore', () => {
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  it('starts with an empty list, primary line mode and no pre-existing file', () => {
+  it('starts with an empty list, groups, primary line mode and a v2 file', () => {
     expect(store.getTabs()).toEqual([]);
+    expect(store.getGroups()).toEqual([]);
     expect(store.getSettings()).toEqual({ lineMode: 'primary' });
     expect(fs.existsSync(path.join(directory, 'config.json'))).toBe(true);
+    const saved = JSON.parse(fs.readFileSync(path.join(directory, 'config.json'), 'utf8')) as {
+      version: number;
+    };
+    expect(saved.version).toBe(2);
   });
 
-  it('creates, updates, reorders and deletes tags and persists the result', () => {
-    const first = store.createTag({ ...baseInput, group: '  家庭服务  ' });
+  it('creates, updates, reorders and deletes tags and groups and persists the result', () => {
+    const home = store.createGroup('  家庭服务  ');
+    const network = store.createGroup('网络');
+    expect(home.name).toBe('家庭服务');
+    expect(network.id).not.toBe(home.id);
+
+    const first = store.createTag({ ...baseInput, groupId: home.id });
     const second = store.createTag({
       ...baseInput,
       name: 'Router',
+      groupId: home.id,
       urlBackup: '',
       statusMode: 'http',
       containers: ['ignored'],
     });
 
-    expect(first.id).not.toBe(second.id);
-    expect(first.group).toBe('家庭服务');
+    expect(first.groupId).toBe(home.id);
     expect(first.containers).toEqual(['nas', 'nas-db']);
     expect(second.containers).toEqual([]);
     expect(second.urlBackup).toBe('');
@@ -88,40 +128,91 @@ describe('ConfigStore', () => {
     const updated = store.updateTag(first.id, {
       ...baseInput,
       name: 'NAS (updated)',
+      groupId: network.id,
       statusMode: 'none',
       containers: ['nas'],
     });
-    expect(updated.name).toBe('NAS (updated)');
+    expect(updated.groupId).toBe(network.id);
     expect(updated.containers).toEqual([]);
     expect(updated.createdAt).toBe(first.createdAt);
 
     const reordered = store.reorderTags([second.id, first.id]);
     expect(reordered.map((tag) => tag.name)).toEqual(['Router', 'NAS (updated)']);
 
+    const reorderedGroups = store.reorderGroups([network.id, home.id]);
+    expect(reorderedGroups.map((group) => group.name)).toEqual(['网络', '家庭服务']);
+    expect(store.updateGroup(home.id, '家庭').name).toBe('家庭');
+
+    const third = store.createTag({ ...baseInput, name: 'Third', groupId: home.id });
+    expect(store.deleteGroup(home.id)).toBe(true);
+    expect(store.getTag(third.id)?.groupId).toBeNull();
+    expect(store.deleteGroup(home.id)).toBe(false);
+
     expect(store.setLineMode('backup')).toEqual({ lineMode: 'backup' });
     expect(store.deleteTag(second.id)).toBe(true);
     expect(store.deleteTag(second.id)).toBe(false);
 
     const reloaded = new ConfigStore(path.join(directory, 'config.json'));
-    expect(reloaded.getTabs().map((tag) => tag.name)).toEqual(['NAS (updated)']);
+    expect(reloaded.getTabs().map((tag) => tag.name)).toEqual(['NAS (updated)', 'Third']);
+    expect(reloaded.getGroups().map((group) => group.name)).toEqual(['网络']);
     expect(reloaded.getSettings().lineMode).toBe('backup');
   });
 
-  it('loads legacy configs that do not have a group field', () => {
-    store.createTag(baseInput);
-    const file = path.join(directory, 'config.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-      tabs: Array<Record<string, unknown>>;
-    };
-    delete data.tabs[0]?.group;
-    fs.writeFileSync(file, JSON.stringify(data), 'utf8');
-
-    const reloaded = new ConfigStore(file);
-    expect(reloaded.getTabs()[0]?.group).toBe('');
+  it('rejects duplicate group names and unknown group assignments', () => {
+    const home = store.createGroup('家庭服务');
+    expect(() => store.createGroup('家庭服务')).toThrow('分组名称已存在');
+    expect(() => store.createGroup('网络')).not.toThrow();
+    expect(() => store.createGroup('网络')).toThrow('分组名称已存在');
+    expect(() =>
+      store.createTag({ ...baseInput, groupId: '00000000-0000-0000-0000-000000000000' }),
+    ).toThrow('分组不存在');
+    expect(store.createTag({ ...baseInput, groupId: home.id }).groupId).toBe(home.id);
   });
 
-  it('rejects a reorder list that does not match the current tags', () => {
-    store.createTag(baseInput);
+  it('migrates v1 group names into ordered groups and rewrites the file', () => {
+    const file = path.join(directory, 'legacy.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        settings: { lineMode: 'backup' },
+        tabs: [
+          legacyTag('t1', 'NAS', ' 家庭服务 '),
+          legacyTag('t2', 'Router', '网络'),
+          legacyTag('t3', 'Open'),
+          legacyTag('t4', 'NAS 2', '家庭服务'),
+        ],
+      }),
+      'utf8',
+    );
+
+    const migrated = new ConfigStore(file);
+    const groups = migrated.getGroups();
+    const tabs = migrated.getTabs();
+    expect(groups.map((group) => group.name)).toEqual(['家庭服务', '网络']);
+    expect(tabs.map((tag) => tag.groupId)).toEqual([
+      groups[0]?.id,
+      groups[1]?.id,
+      null,
+      groups[0]?.id,
+    ]);
+    expect('group' in tabs[0]!).toBe(false);
+
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      version: number;
+      groups: Array<{ name: string }>;
+      tabs: Array<Record<string, unknown>>;
+    };
+    expect(saved.version).toBe(2);
+    expect(saved.groups.map((group) => group.name)).toEqual(['家庭服务', '网络']);
+    expect('group' in (saved.tabs[0] ?? {})).toBe(false);
+  });
+
+  it('rejects reorder lists that do not match the current tags or groups', () => {
+    const group = store.createGroup('家庭服务');
+    store.createTag({ ...baseInput, groupId: group.id });
     expect(() => store.reorderTags(['unknown'])).toThrow();
+    expect(() => store.reorderGroups(['unknown'])).toThrow();
+    expect(() => store.reorderGroups([group.id, 'unknown'])).toThrow();
   });
 });

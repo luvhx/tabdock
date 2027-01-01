@@ -93,6 +93,125 @@
           </div>
         </div>
 
+        <section class="admin-group-panel" aria-labelledby="admin-group-title">
+          <div class="admin-group-panel-head">
+            <div class="admin-group-panel-title">
+              <h2 id="admin-group-title">分组</h2>
+              <span>{{ groups.length }} 个分组</span>
+            </div>
+            <form class="group-create-form" @submit.prevent="createGroup">
+              <input
+                v-model="newGroupName"
+                type="text"
+                maxlength="60"
+                placeholder="新分组名称"
+                aria-label="新分组名称"
+                :disabled="groupBusy"
+              />
+              <button
+                type="submit"
+                class="btn btn-secondary btn-sm"
+                :disabled="groupBusy || orderBusy || !newGroupName.trim()"
+              >
+                <Plus :size="15" />
+                添加分组
+              </button>
+            </form>
+          </div>
+
+          <div v-if="groups.length" ref="groupListRef" class="admin-group-list">
+            <div
+              v-for="(group, index) in groups"
+              :key="group.id"
+              class="admin-group-row"
+              :class="{
+                'is-dragging': draggingGroupId === group.id,
+                'is-drop-target': overGroupId === group.id && draggingGroupId !== group.id,
+              }"
+              :data-sort-id="group.id"
+            >
+              <button
+                type="button"
+                class="icon-button drag-handle"
+                title="拖拽排序；聚焦后可用上下方向键移动"
+                :aria-label="`拖拽排序分组：${group.name}`"
+                :disabled="groupSortDisabled"
+                @pointerdown="startGroupDrag($event, index)"
+                @keydown="handleGroupSortKeydown($event, index)"
+              >
+                <GripVertical :size="18" />
+              </button>
+
+              <div class="admin-group-identity">
+                <template v-if="editingGroupId === group.id">
+                  <input
+                    v-model="editingGroupName"
+                    class="admin-group-input"
+                    type="text"
+                    maxlength="60"
+                    :data-group-edit="group.id"
+                    :disabled="groupBusy"
+                    aria-label="分组名称"
+                    @keydown.enter.prevent="saveGroupEdit(group)"
+                    @keydown.esc.prevent="cancelGroupEdit"
+                  />
+                </template>
+                <strong v-else>{{ group.name }}</strong>
+              </div>
+
+              <span class="admin-group-count">{{ groupTagCount(group.id) }} 个标签</span>
+
+              <div class="admin-group-actions">
+                <template v-if="editingGroupId === group.id">
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title="保存"
+                    aria-label="保存分组名称"
+                    :disabled="groupBusy"
+                    @click="saveGroupEdit(group)"
+                  >
+                    <Check :size="17" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title="取消"
+                    aria-label="取消编辑分组"
+                    :disabled="groupBusy"
+                    @click="cancelGroupEdit"
+                  >
+                    <X :size="17" />
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    title="重命名分组"
+                    aria-label="重命名分组"
+                    :disabled="groupBusy || orderBusy"
+                    @click="startGroupEdit(group)"
+                  >
+                    <Pencil :size="17" />
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button icon-button--danger"
+                    title="删除分组"
+                    aria-label="删除分组"
+                    :disabled="groupBusy || orderBusy"
+                    @click="deleteGroup(group)"
+                  >
+                    <Trash2 :size="17" />
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div v-else class="admin-group-empty">还没有分组</div>
+        </section>
+
         <div v-if="tabs.length" class="admin-list-head" aria-hidden="true">
           <span>排序</span>
           <span>标签</span>
@@ -101,28 +220,28 @@
           <span>操作</span>
         </div>
 
-        <div v-if="tabs.length" class="admin-list">
-          <article v-for="(tag, index) in tabs" :key="tag.id" class="admin-row">
+        <div v-if="tabs.length" ref="tagListRef" class="admin-list">
+          <article
+            v-for="(tag, index) in tabs"
+            :key="tag.id"
+            class="admin-row"
+            :class="{
+              'is-dragging': draggingTagId === tag.id,
+              'is-drop-target': overTagId === tag.id && draggingTagId !== tag.id,
+            }"
+            :data-sort-id="tag.id"
+          >
             <div class="admin-order">
               <button
                 type="button"
-                class="icon-button"
-                title="上移"
-                aria-label="上移"
-                :disabled="index === 0 || orderBusy"
-                @click="moveTag(index, -1)"
+                class="icon-button drag-handle"
+                title="拖拽排序；聚焦后可用上下方向键移动"
+                :aria-label="`拖拽排序：${tag.name}`"
+                :disabled="orderBusy || groupBusy"
+                @pointerdown="startTagDrag($event, index)"
+                @keydown="handleTagSortKeydown($event, index)"
               >
-                <ChevronUp :size="17" />
-              </button>
-              <button
-                type="button"
-                class="icon-button"
-                title="下移"
-                aria-label="下移"
-                :disabled="index === tabs.length - 1 || orderBusy"
-                @click="moveTag(index, 1)"
-              >
-                <ChevronDown :size="17" />
+                <GripVertical :size="18" />
               </button>
             </div>
 
@@ -131,7 +250,7 @@
               <div class="admin-name-block">
                 <strong>{{ tag.name }}</strong>
                 <span class="admin-meta">
-                  <span class="admin-group">{{ tag.group || '未分组' }}</span>
+                  <span class="admin-group">{{ tagGroupName(tag.groupId) }}</span>
                   <span class="admin-id">#{{ tag.id.slice(0, 8) }}</span>
                 </span>
               </div>
@@ -192,7 +311,7 @@
     <TagFormModal
       :open="modalOpen"
       :editing="editingTag"
-      :groups="groupOptions"
+      :groups="groups"
       :containers="containerResponse?.containers ?? []"
       :containers-loading="containersLoading"
       :containers-error="containerResponse?.error ?? null"
@@ -205,24 +324,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
   AlertTriangle,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
+  Check,
+  GripVertical,
   Loader2,
   LogOut,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
+  X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import type {
   BootstrapResponse,
   ContainerOptionsResponse,
+  Group,
   StatusMode,
   StatusResponse,
   Tag,
@@ -232,6 +353,7 @@ import { formatTimestamp, initialForName } from '../utils';
 import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
+import { useSortableDrag } from '../useSortableDrag';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
 const status = ref<StatusResponse | null>(null);
@@ -244,23 +366,62 @@ const editingTag = ref<Tag | null>(null);
 const modalError = ref('');
 const saving = ref(false);
 const orderBusy = ref(false);
+const groupBusy = ref(false);
 const containersLoading = ref(false);
 const containerResponse = ref<ContainerOptionsResponse | null>(null);
+const tagListRef = ref<HTMLElement | null>(null);
+const groupListRef = ref<HTMLElement | null>(null);
+const newGroupName = ref('');
+const editingGroupId = ref<string | null>(null);
+const editingGroupName = ref('');
 let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
-const groupOptions = computed(() => {
-  const seen = new Set<string>();
-  const names: string[] = [];
-  for (const tag of tabs.value) {
-    const group = tag.group?.trim() ?? '';
-    if (group && !seen.has(group)) {
-      seen.add(group);
-      names.push(group);
-    }
-  }
-  return names;
+const groups = computed<Group[]>(() => bootstrap.value?.groups ?? []);
+const groupNames = computed(() => new Map(groups.value.map((group) => [group.id, group.name])));
+const groupSortDisabled = computed(
+  () => orderBusy.value || groupBusy.value || editingGroupId.value !== null,
+);
+
+function tagGroupName(groupId: string | null): string {
+  return groupId ? (groupNames.value.get(groupId) ?? '未分组') : '未分组';
+}
+
+function groupTagCount(groupId: string): number {
+  return tabs.value.reduce((count, tag) => count + (tag.groupId === groupId ? 1 : 0), 0);
+}
+
+function groupNameExists(name: string, excludeId?: string): boolean {
+  const normalized = name.toLocaleLowerCase();
+  return groups.value.some(
+    (group) => group.id !== excludeId && group.name.toLocaleLowerCase() === normalized,
+  );
+}
+
+const {
+  draggingId: draggingTagId,
+  overId: overTagId,
+  start: startTagDrag,
+  onKeydown: handleTagSortKeydown,
+} = useSortableDrag({
+  container: tagListRef,
+  ids: () => tabs.value.map((tag) => tag.id),
+  disabled: () => orderBusy.value || groupBusy.value,
+  onReorder: (ids) => reorderTagIds(ids),
 });
+
+const {
+  draggingId: draggingGroupId,
+  overId: overGroupId,
+  start: startGroupDrag,
+  onKeydown: handleGroupSortKeydown,
+} = useSortableDrag({
+  container: groupListRef,
+  ids: () => groups.value.map((group) => group.id),
+  disabled: () => groupSortDisabled.value,
+  onReorder: (ids) => reorderGroupIds(ids),
+});
+
 const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
 const user = computed(() => bootstrap.value?.user ?? '');
 const userInitial = computed(() => initialForName(user.value));
@@ -461,26 +622,15 @@ async function deleteTag(tag: Tag): Promise<void> {
   }
 }
 
-async function moveTag(index: number, delta: -1 | 1): Promise<void> {
-  if (orderBusy.value || !bootstrap.value) {
+async function reorderTagIds(ids: string[]): Promise<void> {
+  if (orderBusy.value || groupBusy.value || !bootstrap.value) {
     return;
   }
-  const targetIndex = index + delta;
-  if (targetIndex < 0 || targetIndex >= bootstrap.value.tabs.length) {
-    return;
-  }
-
-  const nextTabs = [...bootstrap.value.tabs];
-  const [moved] = nextTabs.splice(index, 1);
-  if (!moved) {
-    return;
-  }
-  nextTabs.splice(targetIndex, 0, moved);
 
   orderBusy.value = true;
   pageError.value = '';
   try {
-    const response = await api.reorderTabs(nextTabs.map((tag) => tag.id));
+    const response = await api.reorderTabs(ids);
     if (bootstrap.value) {
       bootstrap.value = { ...bootstrap.value, tabs: response.tabs };
     }
@@ -488,6 +638,147 @@ async function moveTag(index: number, delta: -1 | 1): Promise<void> {
     pageError.value = errorMessage(caught);
   } finally {
     orderBusy.value = false;
+  }
+}
+
+async function reorderGroupIds(ids: string[]): Promise<void> {
+  if (orderBusy.value || groupBusy.value || !bootstrap.value) {
+    return;
+  }
+
+  orderBusy.value = true;
+  pageError.value = '';
+  try {
+    const response = await api.reorderGroups(ids);
+    if (bootstrap.value) {
+      bootstrap.value = { ...bootstrap.value, groups: response.groups };
+    }
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
+  } finally {
+    orderBusy.value = false;
+  }
+}
+
+async function createGroup(): Promise<void> {
+  if (groupBusy.value || orderBusy.value) {
+    return;
+  }
+  const name = newGroupName.value.trim();
+  if (!name) {
+    return;
+  }
+  if (groupNameExists(name)) {
+    pageError.value = '分组名称已存在';
+    return;
+  }
+
+  groupBusy.value = true;
+  pageError.value = '';
+  try {
+    const group = await api.createGroup(name);
+    if (bootstrap.value) {
+      bootstrap.value = {
+        ...bootstrap.value,
+        groups: [...bootstrap.value.groups, group],
+      };
+    }
+    newGroupName.value = '';
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
+  } finally {
+    groupBusy.value = false;
+  }
+}
+
+function startGroupEdit(group: Group): void {
+  if (groupBusy.value || orderBusy.value) {
+    return;
+  }
+  pageError.value = '';
+  editingGroupId.value = group.id;
+  editingGroupName.value = group.name;
+  void nextTick(() => {
+    const input = document.querySelector<HTMLInputElement>(`[data-group-edit="${group.id}"]`);
+    input?.focus();
+    input?.select();
+  });
+}
+
+function cancelGroupEdit(): void {
+  editingGroupId.value = null;
+  editingGroupName.value = '';
+}
+
+async function saveGroupEdit(group: Group): Promise<void> {
+  if (groupBusy.value || orderBusy.value) {
+    return;
+  }
+  const name = editingGroupName.value.trim();
+  if (!name) {
+    pageError.value = '请输入分组名称';
+    return;
+  }
+  if (name === group.name) {
+    cancelGroupEdit();
+    return;
+  }
+  if (groupNameExists(name, group.id)) {
+    pageError.value = '分组名称已存在';
+    return;
+  }
+
+  groupBusy.value = true;
+  pageError.value = '';
+  try {
+    const updated = await api.updateGroup(group.id, name);
+    if (bootstrap.value) {
+      bootstrap.value = {
+        ...bootstrap.value,
+        groups: bootstrap.value.groups.map((item) => (item.id === updated.id ? updated : item)),
+      };
+    }
+    cancelGroupEdit();
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
+  } finally {
+    groupBusy.value = false;
+  }
+}
+
+async function deleteGroup(group: Group): Promise<void> {
+  if (groupBusy.value || orderBusy.value) {
+    return;
+  }
+  const count = groupTagCount(group.id);
+  const message =
+    count > 0
+      ? `确定删除分组“${group.name}”吗？该分组下的 ${count} 个标签会变成未分组。`
+      : `确定删除分组“${group.name}”吗？`;
+  if (!window.confirm(message)) {
+    return;
+  }
+
+  groupBusy.value = true;
+  pageError.value = '';
+  try {
+    await api.deleteGroup(group.id);
+    if (bootstrap.value) {
+      bootstrap.value = {
+        ...bootstrap.value,
+        groups: bootstrap.value.groups.filter((item) => item.id !== group.id),
+        tabs: bootstrap.value.tabs.map((tag) =>
+          tag.groupId === group.id ? { ...tag, groupId: null } : tag,
+        ),
+      };
+    }
+    if (editingGroupId.value === group.id) {
+      cancelGroupEdit();
+    }
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
+  } finally {
+    groupBusy.value = false;
   }
 }
 

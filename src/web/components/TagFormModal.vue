@@ -51,21 +51,15 @@
                 <span v-if="errors.iconUrl" class="field-error">{{ errors.iconUrl }}</span>
               </label>
 
-              <label class="field field--full" :class="{ 'has-error': errors.group }">
+              <label class="field field--full" :class="{ 'has-error': errors.groupId }">
                 <span>分组 <em>可选</em></span>
-                <input
-                  v-model="form.group"
-                  type="text"
-                  maxlength="60"
-                  list="tag-group-options"
-                  placeholder="例如：家庭服务；留空表示未分组"
-                  autocomplete="off"
-                  :disabled="saving"
-                />
-                <datalist id="tag-group-options">
-                  <option v-for="group in groups" :key="group" :value="group"></option>
-                </datalist>
-                <span v-if="errors.group" class="field-error">{{ errors.group }}</span>
+                <select v-model="form.groupId" :disabled="saving">
+                  <option :value="null">未分组</option>
+                  <option v-for="group in groups" :key="group.id" :value="group.id">
+                    {{ group.name }}
+                  </option>
+                </select>
+                <span v-if="errors.groupId" class="field-error">{{ errors.groupId }}</span>
               </label>
 
               <label class="field field--full" :class="{ 'has-error': errors.urlPrimary }">
@@ -207,7 +201,7 @@ import {
   Server,
   X,
 } from '@lucide/vue';
-import type { OnePanelContainerOption, Tag, TagInput } from '../types';
+import type { Group, OnePanelContainerOption, Tag, TagInput } from '../types';
 import { isHttpUrl } from '../utils';
 import TagIcon from './TagIcon.vue';
 
@@ -215,7 +209,7 @@ const props = withDefaults(
   defineProps<{
     open: boolean;
     editing?: Tag | null;
-    groups?: string[];
+    groups?: Group[];
     containers?: OnePanelContainerOption[];
     containersLoading?: boolean;
     containersError?: string | null;
@@ -240,7 +234,7 @@ const emit = defineEmits<{
 
 const form = reactive<TagInput>({
   name: '',
-  group: '',
+  groupId: null,
   iconUrl: '',
   urlPrimary: '',
   urlBackup: '',
@@ -280,7 +274,7 @@ function resetForm(): void {
 
   if (props.editing) {
     form.name = props.editing.name;
-    form.group = props.editing.group ?? '';
+    form.groupId = props.editing.groupId ?? null;
     form.iconUrl = props.editing.iconUrl;
     form.urlPrimary = props.editing.urlPrimary;
     form.urlBackup = props.editing.urlBackup;
@@ -288,7 +282,7 @@ function resetForm(): void {
     form.containers = [...props.editing.containers];
   } else {
     form.name = '';
-    form.group = '';
+    form.groupId = null;
     form.iconUrl = '';
     form.urlPrimary = '';
     form.urlBackup = '';
@@ -307,8 +301,8 @@ function validate(): boolean {
   } else if (form.name.trim().length > 80) {
     errors.name = '名称不能超过 80 个字符';
   }
-  if (form.group.trim().length > 60) {
-    errors.group = '分组名不能超过 60 个字符';
+  if (form.groupId && !props.groups.some((group) => group.id === form.groupId)) {
+    errors.groupId = '分组不存在';
   }
   if (form.iconUrl.trim() && !isHttpUrl(form.iconUrl.trim())) {
     errors.iconUrl = '请输入 http:// 或 https:// 开头的图标地址';
@@ -344,7 +338,7 @@ function submit(): void {
 
   emit('save', {
     name: form.name.trim(),
-    group: form.group.trim(),
+    groupId: form.groupId,
     iconUrl: form.iconUrl.trim(),
     urlPrimary: form.urlPrimary.trim(),
     urlBackup: form.urlBackup.trim(),

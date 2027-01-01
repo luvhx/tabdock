@@ -1,15 +1,52 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { panelDataSchema } from './schemas.js';
-import type { LineMode, PanelData, Settings, Tag, TagInput } from './types.js';
+import type { z } from 'zod';
+import { legacyPanelDataSchema, panelDataSchema } from './schemas.js';
+import type { Group, LineMode, PanelData, Settings, Tag, TagInput } from './types.js';
 
 const MAX_TAGS = 500;
+const MAX_GROUPS = 200;
+
+type LegacyPanelData = z.infer<typeof legacyPanelDataSchema>;
+
+function migrationData(data: LegacyPanelData): PanelData {
+  const groups: Group[] = [];
+  const groupIds = new Map<string, string>();
+
+  const tabs = data.tabs.map((tag) => {
+    const groupName = tag.group.trim();
+    let groupId: string | null = null;
+    if (groupName) {
+      groupId = groupIds.get(groupName) ?? null;
+      if (!groupId) {
+        groupId = randomUUID();
+        groupIds.set(groupName, groupId);
+        groups.push({ id: groupId, name: groupName });
+      }
+    }
+    const { group: _legacyGroup, ...rest } = tag;
+    return { ...rest, groupId };
+  });
+
+  return { version: 2, settings: data.settings, groups, tabs };
+}
+
+function invalidConfigMessage(
+  filePath: string,
+  issues: Array<{ path: PropertyKey[]; message: string }>,
+): string {
+  return `配置文件 ${filePath} 格式错误：${issues
+    .slice(0, 3)
+    .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+    .join('；')}`;
+}
 
 function defaultData(): PanelData {
   return {
-    version: 1,
+    version: 2,
     settings: { lineMode: 'primary' },
+    groups: [],
     tabs: [],
   };
 }
@@ -17,7 +54,7 @@ function defaultData(): PanelData {
 function normalizedInput(input: TagInput): TagInput {
   return {
     name: input.name.trim(),
-    group: input.group.trim(),
+    groupId: input.groupId?.trim() || null,
     iconUrl: input.iconUrl.trim(),
     urlPrimary: input.urlPrimary.trim(),
     urlBackup: input.urlBackup.trim(),
@@ -53,14 +90,24 @@ export class ConfigStore {
       throw new Error(`无法解析配置文件 ${this.filePath}：${reason}`);
     }
 
+    const version =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as { version?: unknown }).version
+        : undefined;
+
+    if (version === 1) {
+      const legacyResult = legacyPanelDataSchema.safeParse(parsed);
+      if (!legacyResult.success) {
+        throw new Error(invalidConfigMessage(this.filePath, legacyResult.error.issues));
+      }
+      const migrated = migrationData(legacyResult.data);
+      this.write(migrated);
+      return migrated;
+    }
+
     const result = panelDataSchema.safeParse(parsed);
     if (!result.success) {
-      throw new Error(
-        `配置文件 ${this.filePath} 格式错误：${result.error.issues
-          .slice(0, 3)
-          .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
-          .join('；')}`,
-      );
+      throw new Error(invalidConfigMessage(this.filePath, result.error.issues));
     }
 
     return result.data as PanelData;
@@ -91,6 +138,15 @@ export class ConfigStore {
     return structuredClone(this.data.settings);
   }
 
+  getGroups(): Group[] {
+    return structuredClone(this.data.groups);
+  }
+
+  getGroup(id: string): Group | undefined {
+    const group = this.data.groups.find((item) => item.id === id);
+    return group ? structuredClone(group) : undefined;
+  }
+
   getTag(id: string): Tag | undefined {
     const tag = this.data.tabs.find((item) => item.id === id);
     return tag ? structuredClone(tag) : undefined;
@@ -103,6 +159,7 @@ export class ConfigStore {
 
     const now = new Date().toISOString();
     const normalized = normalizedInput(input);
+    this.assertGroupExists(normalized.groupId);
     const tag: Tag = {
       id: randomUUID(),
       ...normalized,
@@ -122,6 +179,7 @@ export class ConfigStore {
     }
 
     const normalized = normalizedInput(input);
+    this.assertGroupExists(normalized.groupId);
     const current = this.data.tabs[index];
     const tag: Tag = {
       id: current.id,
@@ -167,10 +225,107 @@ export class ConfigStore {
     return structuredClone(next.tabs);
   }
 
+  createGroup(name: string): Group {
+    if (this.data.groups.length >= MAX_GROUPS) {
+      throw new Error(`分组数量已达到上限（${MAX_GROUPS}）`);
+    }
+    const normalized = name.trim();
+    if (!normalized) {
+      throw new Error('请输入分组名称');
+    }
+    if (normalized.length > 60) {
+      throw new Error('分组名不能超过 60 个字符');
+    }
+    if (this.hasGroupName(normalized)) {
+      throw new Error('分组名称已存在');
+    }
+
+    const group: Group = { id: randomUUID(), name: normalized };
+    const next = structuredClone(this.data);
+    next.groups.push(group);
+    this.commit(next);
+    return structuredClone(group);
+  }
+
+  updateGroup(id: string, name: string): Group {
+    const index = this.data.groups.findIndex((item) => item.id === id);
+    if (index === -1) {
+      throw new Error('分组不存在');
+    }
+    const normalized = name.trim();
+    if (!normalized) {
+      throw new Error('请输入分组名称');
+    }
+    if (normalized.length > 60) {
+      throw new Error('分组名不能超过 60 个字符');
+    }
+    if (this.hasGroupName(normalized, id)) {
+      throw new Error('分组名称已存在');
+    }
+
+    const next = structuredClone(this.data);
+    const group = next.groups[index];
+    if (!group) {
+      throw new Error('分组不存在');
+    }
+    group.name = normalized;
+    this.commit(next);
+    return structuredClone(group);
+  }
+
+  deleteGroup(id: string): boolean {
+    const index = this.data.groups.findIndex((item) => item.id === id);
+    if (index === -1) {
+      return false;
+    }
+    const next = structuredClone(this.data);
+    next.groups.splice(index, 1);
+    for (const tag of next.tabs) {
+      if (tag.groupId === id) {
+        tag.groupId = null;
+      }
+    }
+    this.commit(next);
+    return true;
+  }
+
+  reorderGroups(ids: string[]): Group[] {
+    const current = this.data.groups;
+    if (ids.length !== current.length) {
+      throw new Error('排序列表与分组数量不一致');
+    }
+    if (new Set(ids).size !== ids.length) {
+      throw new Error('排序列表中存在重复分组');
+    }
+    const byId = new Map(current.map((group) => [group.id, group]));
+    const reordered = ids.map((id) => byId.get(id));
+    if (reordered.some((group) => !group)) {
+      throw new Error('排序列表中存在未知分组');
+    }
+
+    const next = structuredClone(this.data);
+    next.groups = reordered as Group[];
+    this.commit(next);
+    return structuredClone(next.groups);
+  }
+
   setLineMode(lineMode: LineMode): Settings {
     const next = structuredClone(this.data);
     next.settings.lineMode = lineMode;
     this.commit(next);
     return structuredClone(next.settings);
+  }
+
+  private assertGroupExists(groupId: string | null): void {
+    if (groupId && !this.data.groups.some((group) => group.id === groupId)) {
+      throw new Error('分组不存在');
+    }
+  }
+
+  private hasGroupName(name: string, excludeId?: string): boolean {
+    const normalized = name.toLocaleLowerCase();
+    return this.data.groups.some(
+      (group) => group.id !== excludeId && group.name.toLocaleLowerCase() === normalized,
+    );
   }
 }

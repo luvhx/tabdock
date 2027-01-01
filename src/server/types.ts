@@ -2,10 +2,15 @@ export type LineMode = 'primary' | 'backup';
 export type StatusMode = 'none' | 'onepanel' | 'http';
 export type TagStatusState = 'up' | 'warn' | 'down' | 'unknown' | 'none';
 
+export interface Group {
+  id: string;
+  name: string;
+}
+
 export interface Tag {
   id: string;
   name: string;
-  group: string;
+  groupId: string | null;
   iconUrl: string;
   urlPrimary: string;
   urlBackup: string;
@@ -17,7 +22,7 @@ export interface Tag {
 
 export interface TagInput {
   name: string;
-  group: string;
+  groupId: string | null;
   iconUrl: string;
   urlPrimary: string;
   urlBackup: string;
@@ -30,8 +35,9 @@ export interface Settings {
 }
 
 export interface PanelData {
-  version: 1;
+  version: 2;
   settings: Settings;
+  groups: Group[];
   tabs: Tag[];
 }
 
@@ -134,6 +140,7 @@ export interface AuthResponse {
 export interface BootstrapResponse extends AuthResponse {
   panelTitle: string;
   settings: Settings;
+  groups: Group[];
   tabs: Tag[];
 }
 

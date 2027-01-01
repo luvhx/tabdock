@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   BootstrapResponse,
   ContainerOptionsResponse,
+  Group,
   LineMode,
   StatusResponse,
   Tag,
@@ -149,6 +150,28 @@ export const api = {
 
   async reorderTabs(ids: string[]): Promise<{ tabs: Tag[] }> {
     return apiFetch<{ tabs: Tag[] }>('/api/admin/tabs/reorder', {
+      method: 'POST',
+      body: { ids },
+    });
+  },
+
+  async createGroup(name: string): Promise<Group> {
+    return apiFetch<Group>('/api/admin/groups', { method: 'POST', body: { name } });
+  },
+
+  async updateGroup(id: string, name: string): Promise<Group> {
+    return apiFetch<Group>(`/api/admin/groups/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: { name },
+    });
+  },
+
+  async deleteGroup(id: string): Promise<void> {
+    await apiFetch<void>(`/api/admin/groups/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async reorderGroups(ids: string[]): Promise<{ groups: Group[] }> {
+    return apiFetch<{ groups: Group[] }>('/api/admin/groups/reorder', {
       method: 'POST',
       body: { ids },
     });

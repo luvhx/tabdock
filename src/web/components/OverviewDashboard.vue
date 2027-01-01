@@ -165,7 +165,7 @@
       <div v-if="tabs.length" class="shortcut-groups">
         <div
           v-for="group in shortcutGroups"
-          :key="group.title ?? '__ungrouped__'"
+          :key="group.id ?? '__ungrouped__'"
           class="shortcut-group"
         >
           <div v-if="group.title" class="shortcut-group-head">
@@ -223,6 +223,7 @@ import {
 } from '@lucide/vue';
 import type {
   ContainerSourceSnapshot,
+  Group,
   LineMode,
   SystemSnapshot,
   Tag,
@@ -243,6 +244,7 @@ import TagIcon from './TagIcon.vue';
 
 const props = defineProps<{
   tabs: Tag[];
+  groups?: Group[];
   statuses: Record<string, TagStatus>;
   system: SystemSnapshot;
   containers: ContainerSourceSnapshot;
@@ -319,5 +321,5 @@ const hostInfoLine = computed(() => {
   return [info.hostname, info.os, info.kernelVersion ? `内核 ${info.kernelVersion}` : ''].filter(Boolean);
 });
 
-const shortcutGroups = computed(() => groupTags(props.tabs));
+const shortcutGroups = computed(() => groupTags(props.tabs, props.groups ?? []));
 </script>

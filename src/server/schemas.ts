@@ -27,7 +27,25 @@ const optionalUrl = z
   .refine((value) => value === '' || isHttpUrl(value), '请输入 http:// 或 https:// 开头的地址');
 
 const nameSchema = z.string().trim().min(1, '请输入名称').max(80, '名称不能超过 80 个字符');
-const groupSchema = z.string().trim().max(60, '分组名不能超过 60 个字符').optional().default('');
+const groupNameSchema = z
+  .string()
+  .trim()
+  .min(1, '请输入分组名称')
+  .max(60, '分组名不能超过 60 个字符');
+const legacyGroupSchema = z
+  .string()
+  .trim()
+  .max(60, '分组名不能超过 60 个字符')
+  .optional()
+  .default('');
+const groupIdSchema = z
+  .string()
+  .trim()
+  .min(1, '分组不存在')
+  .max(100, '分组标识过长')
+  .nullable()
+  .optional()
+  .default(null);
 
 const containersSchema = z
   .array(z.string().trim().min(1, '容器名不能为空').max(200, '容器名过长'))
@@ -36,7 +54,7 @@ const containersSchema = z
 export const tagInputSchema = z
   .object({
     name: nameSchema,
-    group: groupSchema,
+    groupId: groupIdSchema,
     iconUrl: optionalUrl,
     urlPrimary: requiredUrl,
     urlBackup: optionalUrl,
@@ -51,11 +69,48 @@ export const persistedTagSchema = tagInputSchema.extend({
   updatedAt: z.string().min(1),
 });
 
+export const groupInputSchema = z
+  .object({
+    name: groupNameSchema,
+  })
+  .strict();
+
+const persistedGroupSchema = groupInputSchema.extend({
+  id: z.string().min(1).max(100),
+});
+
+const legacyTagInputSchema = z
+  .object({
+    name: nameSchema,
+    group: legacyGroupSchema,
+    iconUrl: optionalUrl,
+    urlPrimary: requiredUrl,
+    urlBackup: optionalUrl,
+    statusMode: statusModeSchema,
+    containers: containersSchema.optional().default([]),
+  })
+  .strict();
+
+const legacyPersistedTagSchema = legacyTagInputSchema.extend({
+  id: z.string().min(1),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
 export const panelDataSchema = z
+  .object({
+    version: z.literal(2),
+    settings: z.object({ lineMode: lineModeSchema }).strict(),
+    groups: z.array(persistedGroupSchema).max(200),
+    tabs: z.array(persistedTagSchema).max(500),
+  })
+  .strict();
+
+export const legacyPanelDataSchema = z
   .object({
     version: z.literal(1),
     settings: z.object({ lineMode: lineModeSchema }).strict(),
-    tabs: z.array(persistedTagSchema).max(500),
+    tabs: z.array(legacyPersistedTagSchema).max(500),
   })
   .strict();
 
@@ -75,5 +130,11 @@ export const lineModeUpdateSchema = z
 export const reorderSchema = z
   .object({
     ids: z.array(z.string().trim().min(1).max(100)).max(500),
+  })
+  .strict();
+
+export const groupReorderSchema = z
+  .object({
+    ids: z.array(z.string().trim().min(1).max(100)).max(200),
   })
   .strict();

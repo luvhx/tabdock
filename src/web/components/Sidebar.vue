@@ -36,7 +36,7 @@
       <div class="side-groups">
         <div
           v-for="group in tagGroups"
-          :key="group.title ?? '__ungrouped__'"
+          :key="group.id ?? '__ungrouped__'"
           class="side-group"
         >
           <div v-if="group.title" class="side-group-title" :title="group.title">{{ group.title }}</div>
@@ -47,8 +47,8 @@
             class="side-item side-tag"
             :class="{ active: activeTabId === tag.id }"
             :aria-current="activeTabId === tag.id ? 'page' : undefined"
-            :title="tag.group ? `${tag.group} / ${tag.name}` : tag.name"
-            :aria-label="tag.group ? `${tag.group}：${tag.name}` : tag.name"
+            :title="group.id && group.title ? `${group.title} / ${tag.name}` : tag.name"
+            :aria-label="group.id && group.title ? `${group.title}：${tag.name}` : tag.name"
             @click="$emit('select', tag.id)"
           >
             <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
@@ -86,7 +86,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { LayoutDashboard, LogOut, Plus, Settings, X } from '@lucide/vue';
-import type { Tag, TagStatus } from '../types';
+import type { Group, Tag, TagStatus } from '../types';
 import { groupTags, initialForName } from '../utils';
 import StatusDot from './StatusDot.vue';
 import TagIcon from './TagIcon.vue';
@@ -95,13 +95,14 @@ const props = withDefaults(
   defineProps<{
     panelTitle: string;
     tabs: Tag[];
+    groups?: Group[];
     statuses: Record<string, TagStatus>;
     activeTabId: string | null;
     user: string;
     mobileOpen?: boolean;
     collapsed?: boolean;
   }>(),
-  { mobileOpen: false, collapsed: false },
+  { groups: () => [], mobileOpen: false, collapsed: false },
 );
 
 const emit = defineEmits<{
@@ -111,7 +112,7 @@ const emit = defineEmits<{
 }>();
 
 const userInitial = computed(() => initialForName(props.user));
-const tagGroups = computed(() => groupTags(props.tabs));
+const tagGroups = computed(() => groupTags(props.tabs, props.groups));
 
 // Keep emit referenced for template-only consumers and type checking.
 void emit;
