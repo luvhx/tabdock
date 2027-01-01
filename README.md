@@ -128,7 +128,7 @@ docker compose logs -f panel
 固定镜像版本：
 
 ```env
-TABQUAY_TAG=2.6.0
+TABQUAY_TAG=2.6.1
 ```
 
 默认只监听宿主机 `127.0.0.1:8090`。首次验证：
