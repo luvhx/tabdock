@@ -10,6 +10,10 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+export function isLocalAssetUrl(value: string): boolean {
+  return value.startsWith('/') && !value.startsWith('//');
+}
+
 export const lineModeSchema: z.ZodType<LineMode> = z.enum(['primary', 'backup']);
 export const statusModeSchema: z.ZodType<StatusMode> = z.enum(['none', 'onepanel', 'http']);
 
@@ -26,10 +30,23 @@ const optionalUrl = z
   .max(2048, '地址过长')
   .refine((value) => value === '' || isHttpUrl(value), '请输入 http:// 或 https:// 开头的地址');
 
+const optionalLogoUrl = z
+  .string()
+  .trim()
+  .max(2048, '地址过长')
+  .refine(
+    (value) => value === '' || isHttpUrl(value) || isLocalAssetUrl(value),
+    '请输入 http://、https:// 或 / 开头的图片地址',
+  );
+
+const optionalPanelTitle = z.string().trim().max(80, '面板名称不能超过 80 个字符');
+
 const settingsSchema = z
   .object({
     lineMode: lineModeSchema,
     backgroundUrl: optionalUrl.optional().default(''),
+    panelTitle: optionalPanelTitle.optional().default(''),
+    logoUrl: optionalLogoUrl.optional().default(''),
   })
   .strict();
 
@@ -137,6 +154,13 @@ export const lineModeUpdateSchema = z
 export const backgroundUpdateSchema = z
   .object({
     backgroundUrl: optionalUrl,
+  })
+  .strict();
+
+export const brandingUpdateSchema = z
+  .object({
+    panelTitle: optionalPanelTitle,
+    logoUrl: optionalLogoUrl,
   })
   .strict();
 

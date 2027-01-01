@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   backgroundUpdateSchema,
+  brandingUpdateSchema,
   groupInputSchema,
   tagInputSchema,
 } from '../src/server/schemas.js';
@@ -99,6 +100,35 @@ describe('background setting validation', () => {
   });
 });
 
+describe('branding setting validation', () => {
+  it('accepts empty, http(s) and local logo URLs', () => {
+    expect(brandingUpdateSchema.safeParse({ panelTitle: '', logoUrl: '' }).success).toBe(true);
+    expect(
+      brandingUpdateSchema.safeParse({
+        panelTitle: '  云面板  ',
+        logoUrl: 'https://example.com/logo.png',
+      }).success,
+    ).toBe(true);
+    expect(
+      brandingUpdateSchema.safeParse({ panelTitle: '云面板', logoUrl: '/logo.png' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects unsafe or malformed logo URLs and long names', () => {
+    expect(
+      brandingUpdateSchema.safeParse({ panelTitle: '云面板', logoUrl: 'javascript:alert(1)' })
+        .success,
+    ).toBe(false);
+    expect(
+      brandingUpdateSchema.safeParse({ panelTitle: '云面板', logoUrl: '//example.com/logo.png' })
+        .success,
+    ).toBe(false);
+    expect(
+      brandingUpdateSchema.safeParse({ panelTitle: 'x'.repeat(81), logoUrl: '' }).success,
+    ).toBe(false);
+  });
+});
+
 describe('ConfigStore', () => {
   let directory: string;
   let store: ConfigStore;
@@ -115,7 +145,12 @@ describe('ConfigStore', () => {
   it('starts with an empty list, groups, primary line mode and a v2 file', () => {
     expect(store.getTabs()).toEqual([]);
     expect(store.getGroups()).toEqual([]);
-    expect(store.getSettings()).toEqual({ lineMode: 'primary', backgroundUrl: '' });
+    expect(store.getSettings()).toEqual({
+      lineMode: 'primary',
+      backgroundUrl: '',
+      panelTitle: '',
+      logoUrl: '',
+    });
     expect(fs.existsSync(path.join(directory, 'config.json'))).toBe(true);
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'config.json'), 'utf8')) as {
       version: number;
@@ -167,10 +202,23 @@ describe('ConfigStore', () => {
     expect(store.getTag(third.id)?.groupId).toBeNull();
     expect(store.deleteGroup(home.id)).toBe(false);
 
-    expect(store.setLineMode('backup')).toEqual({ lineMode: 'backup', backgroundUrl: '' });
+    expect(store.setLineMode('backup')).toEqual({
+      lineMode: 'backup',
+      backgroundUrl: '',
+      panelTitle: '',
+      logoUrl: '',
+    });
     expect(store.setBackgroundUrl('https://example.com/bg.jpg')).toEqual({
       lineMode: 'backup',
       backgroundUrl: 'https://example.com/bg.jpg',
+      panelTitle: '',
+      logoUrl: '',
+    });
+    expect(store.setBranding('  TabQuay Lab  ', ' /logo.png ')).toEqual({
+      lineMode: 'backup',
+      backgroundUrl: 'https://example.com/bg.jpg',
+      panelTitle: 'TabQuay Lab',
+      logoUrl: '/logo.png',
     });
     expect(store.deleteTag(second.id)).toBe(true);
     expect(store.deleteTag(second.id)).toBe(false);
@@ -180,6 +228,8 @@ describe('ConfigStore', () => {
     expect(reloaded.getGroups().map((group) => group.name)).toEqual(['网络']);
     expect(reloaded.getSettings().lineMode).toBe('backup');
     expect(reloaded.getSettings().backgroundUrl).toBe('https://example.com/bg.jpg');
+    expect(reloaded.getSettings().panelTitle).toBe('TabQuay Lab');
+    expect(reloaded.getSettings().logoUrl).toBe('/logo.png');
   });
 
   it('rejects duplicate group names and unknown group assignments', () => {
@@ -231,9 +281,11 @@ describe('ConfigStore', () => {
     expect(saved.groups.map((group) => group.name)).toEqual(['家庭服务', '网络']);
     expect('group' in (saved.tabs[0] ?? {})).toBe(false);
     expect(migrated.getSettings().backgroundUrl).toBe('');
+    expect(migrated.getSettings().panelTitle).toBe('');
+    expect(migrated.getSettings().logoUrl).toBe('');
   });
 
-  it('defaults a missing background URL in existing v2 configs', () => {
+  it('defaults missing background and branding fields in existing v2 configs', () => {
     const file = path.join(directory, 'v2-no-background.json');
     fs.writeFileSync(
       file,
@@ -246,7 +298,12 @@ describe('ConfigStore', () => {
       'utf8',
     );
     const loaded = new ConfigStore(file);
-    expect(loaded.getSettings()).toEqual({ lineMode: 'primary', backgroundUrl: '' });
+    expect(loaded.getSettings()).toEqual({
+      lineMode: 'primary',
+      backgroundUrl: '',
+      panelTitle: '',
+      logoUrl: '',
+    });
   });
 
   it('rejects reorder lists that do not match the current tags or groups', () => {

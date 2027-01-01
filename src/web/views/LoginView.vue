@@ -5,16 +5,16 @@
 
     <main class="login-card">
       <div class="login-theme">
-        <ThemeMenu :background-editable="false" />
+        <ThemeMenu :background-editable="false" :branding-editable="false" />
       </div>
       <div class="login-brand">
         <div class="brand-mark brand-mark--large" aria-hidden="true">
-          <img class="brand-logo" src="/logo.png" alt="" draggable="false" />
+          <BrandLogo />
         </div>
-        <span>TabQuay</span>
+        <span>{{ branding.panelTitle }}</span>
       </div>
 
-      <h1>登录到 TabQuay</h1>
+      <h1>登录到 {{ branding.panelTitle }}</h1>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
@@ -59,11 +59,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Loader2, LogIn } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { syncPublicBackground } from '../backgroundSync';
+import { useBranding } from '../branding';
+import BrandLogo from '../components/BrandLogo.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const route = useRoute();
@@ -71,6 +73,7 @@ const username = ref('');
 const password = ref('');
 const submitting = ref(false);
 const error = ref('');
+const { branding, setBranding } = useBranding();
 
 const redirectTarget = computed(() => {
   const value = route.query.redirect;
@@ -105,7 +108,12 @@ async function submit(): Promise<void> {
 }
 
 onMounted(() => {
-  document.title = '登录 · TabQuay';
+  void api
+    .getPublicBranding()
+    .then((response) => setBranding(response))
+    .catch(() => {
+      // The login page can still use the default branding.
+    });
   void api
     .getPublicBackground()
     .then((response) => syncPublicBackground(response.backgroundUrl))
@@ -113,4 +121,12 @@ onMounted(() => {
       // The login page can still use the cached background.
     });
 });
+
+watch(
+  () => branding.panelTitle,
+  (title) => {
+    document.title = `登录 · ${title}`;
+  },
+  { immediate: true },
+);
 </script>

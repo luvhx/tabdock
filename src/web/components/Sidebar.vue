@@ -2,7 +2,7 @@
   <aside class="sidebar" :class="{ open: mobileOpen, 'is-collapsed': collapsed }">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <img class="brand-logo" src="/logo.png" alt="" draggable="false" />
+        <BrandLogo />
       </div>
       <div class="brand-copy">
         <strong>{{ panelTitle }}</strong>
@@ -70,7 +70,9 @@
         <span class="side-item-label">管理标签</span>
       </RouterLink>
       <div class="side-user">
-        <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
+        <span class="avatar" aria-hidden="true">
+          <UserRound :size="17" :stroke-width="1.7" />
+        </span>
         <div class="side-user-copy">
           <strong>{{ user }}</strong>
         </div>
@@ -85,9 +87,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import { LayoutDashboard, LogOut, Plus, Settings, X } from '@lucide/vue';
+import { LayoutDashboard, LogOut, Plus, Settings, UserRound, X } from '@lucide/vue';
 import type { Group, Tag, TagStatus } from '../types';
-import { groupTags, initialForName } from '../utils';
+import { groupTags } from '../utils';
+import BrandLogo from './BrandLogo.vue';
 import StatusDot from './StatusDot.vue';
 import TagIcon from './TagIcon.vue';
 
@@ -111,7 +114,6 @@ const emit = defineEmits<{
   (event: 'logout'): void;
 }>();
 
-const userInitial = computed(() => initialForName(props.user));
 const tagGroups = computed(() => groupTags(props.tabs, props.groups));
 
 // Keep emit referenced for template-only consumers and type checking.

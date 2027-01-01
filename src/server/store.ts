@@ -45,7 +45,7 @@ function invalidConfigMessage(
 function defaultData(): PanelData {
   return {
     version: 2,
-    settings: { lineMode: 'primary', backgroundUrl: '' },
+    settings: { lineMode: 'primary', backgroundUrl: '', panelTitle: '', logoUrl: '' },
     groups: [],
     tabs: [],
   };
@@ -319,6 +319,14 @@ export class ConfigStore {
   setBackgroundUrl(backgroundUrl: string): Settings {
     const next = structuredClone(this.data);
     next.settings.backgroundUrl = backgroundUrl.trim();
+    this.commit(next);
+    return structuredClone(next.settings);
+  }
+
+  setBranding(panelTitle: string, logoUrl: string): Settings {
+    const next = structuredClone(this.data);
+    next.settings.panelTitle = panelTitle.trim();
+    next.settings.logoUrl = logoUrl.trim();
     this.commit(next);
     return structuredClone(next.settings);
   }

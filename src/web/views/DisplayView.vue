@@ -1,7 +1,7 @@
 <template>
   <div v-if="!bootstrap && !bootstrapError" class="page-loading page-loading--full">
     <Loader2 :size="30" class="spin" />
-    <span>正在打开 TabQuay…</span>
+    <span>正在打开面板…</span>
   </div>
 
   <div v-else-if="bootstrapError && !bootstrap" class="page-error page-error--full">
@@ -14,7 +14,12 @@
     </button>
   </div>
 
-  <div v-else class="display-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
+  <div
+    v-else
+    class="display-shell"
+    :class="{ 'sidebar-collapsed': sidebarCollapsed, 'is-resizing-sidebar': sidebarResizing }"
+    :style="shellStyle"
+  >
     <Sidebar
       :panel-title="panelTitle"
       :tabs="tabs"
@@ -28,6 +33,20 @@
       @close="mobileOpen = false"
       @logout="logout"
     />
+    <div
+      v-if="!sidebarCollapsed"
+      class="sidebar-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整侧边栏宽度"
+      :aria-valuemin="MIN_SIDEBAR_WIDTH"
+      :aria-valuemax="MAX_SIDEBAR_WIDTH"
+      :aria-valuenow="sidebarWidth"
+      title="拖动调整侧边栏宽度"
+      tabindex="0"
+      @pointerdown="startSidebarResize"
+      @keydown="handleSidebarResizeKeydown"
+    ></div>
     <div v-if="mobileOpen" class="sidebar-backdrop" aria-hidden="true" @click="mobileOpen = false"></div>
 
     <div class="display-main">
@@ -150,6 +169,7 @@ import {
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
+import { useBranding } from '../branding';
 import { currentTagUrl } from '../utils';
 import type {
   BootstrapResponse,
@@ -180,12 +200,22 @@ const actionError = ref('');
 const reloadSignals = reactive<Record<string, number>>({});
 const SIDEBAR_STORAGE_KEY = 'tabquay.sidebar.v1';
 const LEGACY_SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
+const SIDEBAR_WIDTH_STORAGE_KEY = 'tabquay.sidebar.width.v1';
+const DEFAULT_SIDEBAR_WIDTH = 272;
+const MIN_SIDEBAR_WIDTH = 220;
+const MAX_SIDEBAR_WIDTH = 380;
 const sidebarCollapsed = ref(readSidebarPreference());
+const sidebarWidth = ref(readSidebarWidth());
+const sidebarResizing = ref(false);
+const shellStyle = computed(() => ({ '--sidebar-width': `${sidebarWidth.value}px` }));
+let resizeStartX = 0;
+let resizeStartWidth = DEFAULT_SIDEBAR_WIDTH;
 let statusTimer: number | undefined;
+const { branding, setBranding } = useBranding();
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
 const groups = computed(() => bootstrap.value?.groups ?? []);
-const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabQuay');
+const panelTitle = computed(() => branding.panelTitle);
 const user = computed(() => bootstrap.value?.user ?? '');
 const lineMode = computed<LineMode>(
   () => status.value?.lineMode ?? bootstrap.value?.settings.lineMode ?? 'primary',
@@ -255,6 +285,102 @@ function readSidebarPreference(): boolean {
   } catch {
     return false;
   }
+}
+
+function clampSidebarWidth(value: number): number {
+  return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(value)));
+}
+
+function readSidebarWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (!raw) {
+      return DEFAULT_SIDEBAR_WIDTH;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_SIDEBAR_WIDTH;
+  } catch {
+    return DEFAULT_SIDEBAR_WIDTH;
+  }
+}
+
+function persistSidebarWidth(): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth.value));
+  } catch {
+    // Keep the current width for this page if local storage is unavailable.
+  }
+}
+
+function handleSidebarResizeMove(event: PointerEvent): void {
+  if (!sidebarResizing.value) {
+    return;
+  }
+  event.preventDefault();
+  sidebarWidth.value = clampSidebarWidth(resizeStartWidth + event.clientX - resizeStartX);
+}
+
+function handleSidebarResizeUp(): void {
+  finishSidebarResize(true);
+}
+
+function handleSidebarResizeBlur(): void {
+  finishSidebarResize(true);
+}
+
+function finishSidebarResize(commit: boolean): void {
+  if (!sidebarResizing.value) {
+    return;
+  }
+  sidebarResizing.value = false;
+  document.body.classList.remove('is-sidebar-resizing');
+  window.removeEventListener('pointermove', handleSidebarResizeMove);
+  window.removeEventListener('pointerup', handleSidebarResizeUp);
+  window.removeEventListener('pointercancel', handleSidebarResizeUp);
+  window.removeEventListener('blur', handleSidebarResizeBlur);
+  if (commit) {
+    persistSidebarWidth();
+  }
+}
+
+function startSidebarResize(event: PointerEvent): void {
+  if (sidebarCollapsed.value || (event.pointerType === 'mouse' && event.button !== 0)) {
+    return;
+  }
+  event.preventDefault();
+  resizeStartX = event.clientX;
+  resizeStartWidth = sidebarWidth.value;
+  sidebarResizing.value = true;
+  document.body.classList.add('is-sidebar-resizing');
+  window.addEventListener('pointermove', handleSidebarResizeMove, { passive: false });
+  window.addEventListener('pointerup', handleSidebarResizeUp);
+  window.addEventListener('pointercancel', handleSidebarResizeUp);
+  window.addEventListener('blur', handleSidebarResizeBlur);
+}
+
+function handleSidebarResizeKeydown(event: KeyboardEvent): void {
+  if (sidebarCollapsed.value) {
+    return;
+  }
+  let next = sidebarWidth.value;
+  if (event.key === 'ArrowLeft') {
+    next -= 16;
+  } else if (event.key === 'ArrowRight') {
+    next += 16;
+  } else if (event.key === 'Home') {
+    next = MIN_SIDEBAR_WIDTH;
+  } else if (event.key === 'End') {
+    next = MAX_SIDEBAR_WIDTH;
+  } else {
+    return;
+  }
+  event.preventDefault();
+  next = clampSidebarWidth(next);
+  if (next === sidebarWidth.value) {
+    return;
+  }
+  sidebarWidth.value = next;
+  persistSidebarWidth();
 }
 
 function toggleSidebar(): void {
@@ -340,6 +466,7 @@ async function initialize(): Promise<void> {
   try {
     const response = await api.getBootstrap();
     bootstrap.value = response;
+    setBranding({ panelTitle: response.panelTitle, logoUrl: response.logoUrl });
     void syncServerBackground(response.settings.backgroundUrl);
     document.title = `${response.panelTitle} · 总览`;
     syncSelectionFromUrl();
@@ -407,9 +534,9 @@ function handleVisibilityChange(): void {
 }
 
 watch(
-  [() => bootstrap.value?.panelTitle, selectedTab],
+  [() => branding.panelTitle, selectedTab],
   ([title, tag]) => {
-    const panelTitleValue = title ?? 'TabQuay';
+    const panelTitleValue = title;
     document.title = tag ? `${tag.name} · ${panelTitleValue}` : `${panelTitleValue} · 总览`;
   },
   { immediate: true },
@@ -427,5 +554,6 @@ onBeforeUnmount(() => {
   }
   window.removeEventListener('popstate', handlePopState);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
+  finishSidebarResize(true);
 });
 </script>

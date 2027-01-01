@@ -72,14 +72,14 @@
               </button>
             </div>
             <div class="theme-switch-row">
-              <span class="theme-switch-label">全局毛玻璃</span>
+              <span class="theme-switch-label">毛玻璃</span>
               <button
                 type="button"
                 class="theme-switch"
                 :class="{ active: theme.glass }"
                 role="switch"
                 :aria-checked="theme.glass"
-                aria-label="全局毛玻璃"
+                aria-label="毛玻璃"
                 @click="setGlass(!theme.glass)"
               >
                 <span class="theme-switch-thumb" aria-hidden="true"></span>
@@ -168,6 +168,44 @@
             </div>
           </section>
 
+          <section v-if="brandingEditable" class="theme-section">
+            <div class="theme-section-head">
+              <h3>品牌</h3>
+            </div>
+            <form class="branding-form" @submit.prevent="applyBranding">
+              <label class="branding-field">
+                <Type :size="16" aria-hidden="true" />
+                <input
+                  v-model="panelTitleInput"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="80"
+                  placeholder="面板名称"
+                  aria-label="面板名称"
+                  :disabled="brandingBusy"
+                />
+              </label>
+              <label class="branding-field">
+                <ImageIcon :size="16" aria-hidden="true" />
+                <input
+                  v-model="logoInput"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="2048"
+                  placeholder="https://example.com/logo.png"
+                  aria-label="Logo 图片 URL"
+                  :disabled="brandingBusy"
+                />
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="brandingBusy">应用</button>
+            </form>
+            <p v-if="brandingError" class="form-error" role="alert">{{ brandingError }}</p>
+            <p class="branding-hint">面板名称和 Logo 全站共享，登录页也会同步显示；留空会用默认值。</p>
+          </section>
+
           <div class="theme-preview">
             <span class="theme-preview-label">实时预览</span>
             <div class="theme-preview-row">
@@ -209,25 +247,33 @@ import {
   RotateCcw,
   Sun,
   Trash2,
+  Type,
   X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { markBackgroundSynced } from '../backgroundSync';
+import { normalizeLogoUrlInput, useBranding } from '../branding';
 import { normalizeBackgroundUrl, useTheme } from '../theme';
 
 const props = withDefaults(
   defineProps<{
     backgroundEditable?: boolean;
+    brandingEditable?: boolean;
   }>(),
-  { backgroundEditable: true },
+  { backgroundEditable: true, brandingEditable: true },
 );
 const { theme, presets, setMode, setPreset, setCustomAccent, setBackground, setGlass, resetTheme } =
   useTheme();
+const { branding, setBranding } = useBranding();
 const open = ref(false);
 const dialog = ref<HTMLElement | null>(null);
 const backgroundInput = ref('');
 const backgroundError = ref('');
 const backgroundBusy = ref(false);
+const panelTitleInput = ref('');
+const logoInput = ref('');
+const brandingError = ref('');
+const brandingBusy = ref(false);
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -269,11 +315,11 @@ function handleCustomColor(event: Event): void {
   setCustomAccent(value);
 }
 
-function backgroundErrorMessage(error: unknown): string {
+function settingsErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     return error.message;
   }
-  return error instanceof Error ? error.message : '保存背景设置失败';
+  return error instanceof Error ? error.message : fallback;
 }
 
 async function saveBackground(value: string): Promise<void> {
@@ -293,7 +339,7 @@ async function saveBackground(value: string): Promise<void> {
     backgroundInput.value = theme.backgroundUrl;
     markBackgroundSynced();
   } catch (caught) {
-    backgroundError.value = backgroundErrorMessage(caught);
+    backgroundError.value = settingsErrorMessage(caught, '保存背景设置失败');
   } finally {
     backgroundBusy.value = false;
   }
@@ -305,6 +351,34 @@ function applyBackground(): void {
 
 function clearBackground(): void {
   void saveBackground('');
+}
+
+async function applyBranding(): Promise<void> {
+  if (brandingBusy.value || !props.brandingEditable) {
+    return;
+  }
+  const panelTitle = panelTitleInput.value.trim();
+  if (panelTitle.length > 80) {
+    brandingError.value = '面板名称不能超过 80 个字符';
+    return;
+  }
+  const logoUrl = normalizeLogoUrlInput(logoInput.value);
+  if (logoUrl === null) {
+    brandingError.value = '请输入有效的 http://、https:// 或 / 开头的图片地址（不超过 2048 个字符）';
+    return;
+  }
+  brandingBusy.value = true;
+  brandingError.value = '';
+  try {
+    const response = await api.setBranding(panelTitle, logoUrl);
+    setBranding(response);
+    panelTitleInput.value = response.panelTitle;
+    logoInput.value = response.logoUrl;
+  } catch (caught) {
+    brandingError.value = settingsErrorMessage(caught, '保存品牌设置失败');
+  } finally {
+    brandingBusy.value = false;
+  }
 }
 
 function handleResetTheme(): void {
@@ -325,6 +399,9 @@ watch(
     if (isOpen) {
       backgroundInput.value = theme.backgroundUrl;
       backgroundError.value = '';
+      panelTitleInput.value = branding.panelTitle;
+      logoInput.value = branding.logoUrl;
+      brandingError.value = '';
       lockBody();
       void nextTick(() => dialog.value?.focus());
     } else {

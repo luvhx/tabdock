@@ -11,6 +11,7 @@ import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
   backgroundUpdateSchema,
+  brandingUpdateSchema,
   groupInputSchema,
   groupReorderSchema,
   lineModeUpdateSchema,
@@ -18,7 +19,7 @@ import {
   reorderSchema,
   tagInputSchema,
 } from './schemas.js';
-import type { AuthResponse, BootstrapResponse } from './types.js';
+import type { AuthResponse, BootstrapResponse, BrandingResponse } from './types.js';
 
 type Handler = (req: Request, res: Response, next: NextFunction) => unknown;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -99,6 +100,14 @@ function routeParam(req: Request, name: string): string {
     return value[0] ?? '';
   }
   return typeof value === 'string' ? value : '';
+}
+
+function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
+  const settings = store.getSettings();
+  return {
+    panelTitle: settings.panelTitle || env.panelTitle,
+    logoUrl: settings.logoUrl || '/logo.png',
+  };
 }
 
 export function createApp(deps: AppDependencies): express.Express {
@@ -236,6 +245,13 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
 
+  app.get(
+    '/api/public/branding',
+    route((_req, res) => {
+      res.json(effectiveBranding(env, store));
+    }),
+  );
+
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -329,10 +345,12 @@ export function createApp(deps: AppDependencies): express.Express {
   app.get(
     '/api/bootstrap',
     route((req, res) => {
+      const branding = effectiveBranding(env, store);
       const response: BootstrapResponse = {
         user: req.session?.user as string,
         csrfToken: req.session?.csrfToken as string,
-        panelTitle: env.panelTitle,
+        panelTitle: branding.panelTitle,
+        logoUrl: branding.logoUrl,
         settings: store.getSettings(),
         groups: store.getGroups(),
         tabs: store.getTabs(),
@@ -364,6 +382,15 @@ export function createApp(deps: AppDependencies): express.Express {
       const input = parseOrThrow(backgroundUpdateSchema, req.body, '背景设置');
       const settings = store.setBackgroundUrl(input.backgroundUrl);
       res.json({ backgroundUrl: settings.backgroundUrl });
+    }),
+  );
+
+  app.patch(
+    '/api/settings/branding',
+    route((req, res) => {
+      const input = parseOrThrow(brandingUpdateSchema, req.body, '品牌设置');
+      store.setBranding(input.panelTitle, input.logoUrl);
+      res.json(effectiveBranding(env, store));
     }),
   );
 

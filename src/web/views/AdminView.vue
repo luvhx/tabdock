@@ -3,7 +3,7 @@
     <header class="admin-topbar">
       <div class="brand admin-brand">
         <div class="brand-mark" aria-hidden="true">
-          <img class="brand-logo" src="/logo.png" alt="" draggable="false" />
+          <BrandLogo />
         </div>
         <div class="brand-copy">
           <strong>{{ panelTitle }}</strong>
@@ -16,7 +16,9 @@
         </RouterLink>
         <ThemeMenu />
         <div class="admin-user" :title="user">
-          <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
+          <span class="avatar" aria-hidden="true">
+            <UserRound :size="16" :stroke-width="1.7" />
+          </span>
           <span>{{ user }}</span>
         </div>
         <button type="button" class="icon-button" title="退出登录" aria-label="退出登录" @click="logout">
@@ -336,7 +338,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
   AlertTriangle,
@@ -350,10 +352,12 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  UserRound,
   X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
+import { useBranding } from '../branding';
 import type {
   BootstrapResponse,
   ContainerOptionsResponse,
@@ -363,7 +367,8 @@ import type {
   Tag,
   TagInput,
 } from '../types';
-import { formatTimestamp, initialForName } from '../utils';
+import { formatTimestamp } from '../utils';
+import BrandLogo from '../components/BrandLogo.vue';
 import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
@@ -519,9 +524,9 @@ const {
   onReorder: (ids) => reorderGroupIds(ids),
 });
 
-const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabQuay');
+const { branding, setBranding } = useBranding();
+const panelTitle = computed(() => branding.panelTitle);
 const user = computed(() => bootstrap.value?.user ?? '');
-const userInitial = computed(() => initialForName(user.value));
 const lineModeLabel = computed(() => {
   const mode = status.value?.lineMode ?? bootstrap.value?.settings.lineMode;
   if (!mode) {
@@ -606,6 +611,7 @@ async function loadInitial(): Promise<void> {
   try {
     const response = await api.getBootstrap();
     bootstrap.value = response;
+    setBranding({ panelTitle: response.panelTitle, logoUrl: response.logoUrl });
     void syncServerBackground(response.settings.backgroundUrl);
     document.title = `标签管理 · ${response.panelTitle}`;
     try {
@@ -924,6 +930,14 @@ async function logout(): Promise<void> {
     pageError.value = errorMessage(caught);
   }
 }
+
+watch(
+  () => branding.panelTitle,
+  (title) => {
+    document.title = `标签管理 · ${title}`;
+  },
+  { immediate: true },
+);
 
 onMounted(() => {
   void loadInitial();

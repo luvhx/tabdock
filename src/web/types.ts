@@ -33,10 +33,17 @@ export interface TagInput {
 export interface Settings {
   lineMode: LineMode;
   backgroundUrl: string;
+  panelTitle: string;
+  logoUrl: string;
 }
 
 export interface BackgroundSettingResponse {
   backgroundUrl: string;
+}
+
+export interface BrandingResponse {
+  panelTitle: string;
+  logoUrl: string;
 }
 
 export interface HostInfo {
@@ -137,6 +144,7 @@ export interface AuthResponse {
 
 export interface BootstrapResponse extends AuthResponse {
   panelTitle: string;
+  logoUrl: string;
   settings: Settings;
   groups: Group[];
   tabs: Tag[];

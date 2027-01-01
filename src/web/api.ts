@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   BackgroundSettingResponse,
   BootstrapResponse,
+  BrandingResponse,
   ContainerOptionsResponse,
   Group,
   LineMode,
@@ -127,6 +128,20 @@ export const api = {
     return apiFetch<BackgroundSettingResponse>('/api/public/background', {
       skipAuthRedirect: true,
       withCsrf: false,
+    });
+  },
+
+  async getPublicBranding(): Promise<BrandingResponse> {
+    return apiFetch<BrandingResponse>('/api/public/branding', {
+      skipAuthRedirect: true,
+      withCsrf: false,
+    });
+  },
+
+  async setBranding(panelTitle: string, logoUrl: string): Promise<BrandingResponse> {
+    return apiFetch<BrandingResponse>('/api/settings/branding', {
+      method: 'PATCH',
+      body: { panelTitle, logoUrl },
     });
   },
 

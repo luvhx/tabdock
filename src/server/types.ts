@@ -33,6 +33,8 @@ export interface TagInput {
 export interface Settings {
   lineMode: LineMode;
   backgroundUrl: string;
+  panelTitle: string;
+  logoUrl: string;
 }
 
 export interface PanelData {
@@ -138,8 +140,14 @@ export interface AuthResponse {
   csrfToken: string;
 }
 
+export interface BrandingResponse {
+  panelTitle: string;
+  logoUrl: string;
+}
+
 export interface BootstrapResponse extends AuthResponse {
   panelTitle: string;
+  logoUrl: string;
   settings: Settings;
   groups: Group[];
   tabs: Tag[];
