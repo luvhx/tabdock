@@ -84,6 +84,13 @@ export interface LocalIconCleanupResponse {
   removed: string[];
 }
 
+export interface FrameCheckResponse {
+  tagId: string;
+  url: string;
+  blocked: boolean;
+  reason: string;
+}
+
 export interface HostInfo {
   hostname: string;
   os: string;

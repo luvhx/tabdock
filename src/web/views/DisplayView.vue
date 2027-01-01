@@ -148,6 +148,7 @@
               :tag="tag"
               :line-mode="lineMode"
               :reload-signal="reloadSignals[tag.id] ?? 0"
+              :active="selectedTab?.id === tag.id"
             />
           </Transition>
         </div>

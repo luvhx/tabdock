@@ -4,6 +4,7 @@ import type {
   BootstrapResponse,
   BrandingResponse,
   ContainerOptionsResponse,
+  FrameCheckResponse,
   Group,
   IconSearchResponse,
   LineMode,
@@ -171,6 +172,20 @@ export const api = {
   ): Promise<IconSearchResponse> {
     const params = new URLSearchParams({ query, library, limit: String(limit) });
     return apiFetch<IconSearchResponse>(`/api/icons/search?${params.toString()}`, { signal });
+  },
+
+  async checkFrameEmbedding(
+    tagId: string,
+    origin: string,
+    refresh = false,
+  ): Promise<FrameCheckResponse> {
+    const params = new URLSearchParams({ origin });
+    if (refresh) {
+      params.set('refresh', '1');
+    }
+    return apiFetch<FrameCheckResponse>(
+      `/api/tags/${encodeURIComponent(tagId)}/frame-check?${params.toString()}`,
+    );
   },
 
   async uploadLocalIcon(file: File): Promise<LocalIconResponse> {

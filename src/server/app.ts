@@ -17,8 +17,9 @@ import {
   type IconSearchItem,
 } from './icons.js';
 import { LocalIconStore, localIconFileName } from './localIcons.js';
+import { checkFrameEmbedding, normalizeFrameOrigin } from './frameCheck.js';
 import type { ConfigStore } from './store.js';
-import type { StatusService } from './status.js';
+import { resolveTagUrl, type StatusService } from './status.js';
 import {
   backgroundUpdateSchema,
   brandingUpdateSchema,
@@ -34,6 +35,8 @@ import type { AuthResponse, BootstrapResponse, BrandingResponse } from './types.
 
 type Handler = (req: Request, res: Response, next: NextFunction) => unknown;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const FRAME_CHECK_CACHE_TTL_MS = 5 * 60 * 1000;
+const FRAME_CHECK_CACHE_MAX = 200;
 
 interface AppDependencies {
   env: AppEnv;
@@ -124,6 +127,10 @@ function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
 export function createApp(deps: AppDependencies): express.Express {
   const { env, store, status } = deps;
   const localIcons = new LocalIconStore(path.join(env.dataDir, 'icons'));
+  const frameCheckCache = new Map<
+    string,
+    { result: { blocked: boolean; reason: string }; expiresAt: number }
+  >();
   const referencedLocalIcons = (extraUrls: string[] = []): Set<string> => {
     const settings = store.getSettings();
     const urls = [
@@ -457,6 +464,44 @@ export function createApp(deps: AppDependencies): express.Express {
         tabs: store.getTabs(),
       };
       res.json(response);
+    }),
+  );
+
+  app.get(
+    '/api/tags/:id/frame-check',
+    route(async (req, res) => {
+      const tag = store.getTag(routeParam(req, 'id'));
+      if (!tag) {
+        throw new HttpError(404, '标签不存在');
+      }
+      const rawOrigin = typeof req.query.origin === 'string' ? req.query.origin.trim() : '';
+      const appOrigin = rawOrigin
+        ? normalizeFrameOrigin(rawOrigin)
+        : normalizeFrameOrigin(`${req.protocol}://${req.get('host') ?? 'localhost'}`);
+      if (!appOrigin) {
+        throw new HttpError(400, '无效的面板地址');
+      }
+      const url = resolveTagUrl(tag, store.getSettings().lineMode);
+      const refresh = req.query.refresh === '1';
+      const cacheKey = `${url}|${appOrigin}`;
+      const cached = frameCheckCache.get(cacheKey);
+      let result = cached && cached.expiresAt > Date.now() ? cached.result : null;
+      if (!refresh && result) {
+        res.json({ tagId: tag.id, url, ...result });
+        return;
+      }
+      result = await checkFrameEmbedding(url, appOrigin);
+      if (frameCheckCache.size >= FRAME_CHECK_CACHE_MAX) {
+        const oldest = frameCheckCache.keys().next().value;
+        if (oldest) {
+          frameCheckCache.delete(oldest);
+        }
+      }
+      frameCheckCache.set(cacheKey, {
+        result,
+        expiresAt: Date.now() + FRAME_CHECK_CACHE_TTL_MS,
+      });
+      res.json({ tagId: tag.id, url, ...result });
     }),
   );
 
