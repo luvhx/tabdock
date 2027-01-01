@@ -32,6 +32,7 @@ export interface TagInput {
 
 export interface Settings {
   lineMode: LineMode;
+  backgroundUrl: string;
 }
 
 export interface PanelData {

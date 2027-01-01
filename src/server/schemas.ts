@@ -26,6 +26,13 @@ const optionalUrl = z
   .max(2048, '地址过长')
   .refine((value) => value === '' || isHttpUrl(value), '请输入 http:// 或 https:// 开头的地址');
 
+const settingsSchema = z
+  .object({
+    lineMode: lineModeSchema,
+    backgroundUrl: optionalUrl.optional().default(''),
+  })
+  .strict();
+
 const nameSchema = z.string().trim().min(1, '请输入名称').max(80, '名称不能超过 80 个字符');
 const groupNameSchema = z
   .string()
@@ -100,7 +107,7 @@ const legacyPersistedTagSchema = legacyTagInputSchema.extend({
 export const panelDataSchema = z
   .object({
     version: z.literal(2),
-    settings: z.object({ lineMode: lineModeSchema }).strict(),
+    settings: settingsSchema,
     groups: z.array(persistedGroupSchema).max(200),
     tabs: z.array(persistedTagSchema).max(500),
   })
@@ -109,7 +116,7 @@ export const panelDataSchema = z
 export const legacyPanelDataSchema = z
   .object({
     version: z.literal(1),
-    settings: z.object({ lineMode: lineModeSchema }).strict(),
+    settings: settingsSchema,
     tabs: z.array(legacyPersistedTagSchema).max(500),
   })
   .strict();
@@ -124,6 +131,12 @@ export const loginSchema = z
 export const lineModeUpdateSchema = z
   .object({
     lineMode: lineModeSchema,
+  })
+  .strict();
+
+export const backgroundUpdateSchema = z
+  .object({
+    backgroundUrl: optionalUrl,
   })
   .strict();
 

@@ -149,6 +149,7 @@ import {
   RefreshCw,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import { syncServerBackground } from '../backgroundSync';
 import { currentTagUrl } from '../utils';
 import type {
   BootstrapResponse,
@@ -329,6 +330,7 @@ async function initialize(): Promise<void> {
   try {
     const response = await api.getBootstrap();
     bootstrap.value = response;
+    void syncServerBackground(response.settings.backgroundUrl);
     document.title = `${response.panelTitle} · 总览`;
     syncSelectionFromUrl();
     await refreshStatus();
@@ -360,7 +362,7 @@ async function changeLineMode(next: LineMode): Promise<void> {
     if (bootstrap.value) {
       bootstrap.value = {
         ...bootstrap.value,
-        settings: { lineMode: response.lineMode },
+        settings: { ...bootstrap.value.settings, lineMode: response.lineMode },
       };
     }
     if (status.value) {

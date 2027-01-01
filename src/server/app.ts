@@ -10,6 +10,7 @@ import type { AppEnv } from './env.js';
 import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
+  backgroundUpdateSchema,
   groupInputSchema,
   groupReorderSchema,
   lineModeUpdateSchema,
@@ -215,6 +216,13 @@ export function createApp(deps: AppDependencies): express.Express {
     next();
   });
 
+  app.get(
+    '/api/public/background',
+    route((_req, res) => {
+      res.json({ backgroundUrl: store.getSettings().backgroundUrl });
+    }),
+  );
+
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -334,6 +342,15 @@ export function createApp(deps: AppDependencies): express.Express {
       const settings = store.setLineMode(input.lineMode);
       status.handleLineModeChanged();
       res.json({ lineMode: settings.lineMode });
+    }),
+  );
+
+  app.patch(
+    '/api/settings/background',
+    route((req, res) => {
+      const input = parseOrThrow(backgroundUpdateSchema, req.body, '背景设置');
+      const settings = store.setBackgroundUrl(input.backgroundUrl);
+      res.json({ backgroundUrl: settings.backgroundUrl });
     }),
   );
 

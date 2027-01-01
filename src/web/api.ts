@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  BackgroundSettingResponse,
   BootstrapResponse,
   ContainerOptionsResponse,
   Group,
@@ -120,6 +121,20 @@ export const api = {
 
   async getStatus(): Promise<StatusResponse> {
     return apiFetch<StatusResponse>('/api/status');
+  },
+
+  async getPublicBackground(): Promise<BackgroundSettingResponse> {
+    return apiFetch<BackgroundSettingResponse>('/api/public/background', {
+      skipAuthRedirect: true,
+      withCsrf: false,
+    });
+  },
+
+  async setBackgroundUrl(backgroundUrl: string): Promise<BackgroundSettingResponse> {
+    return apiFetch<BackgroundSettingResponse>('/api/settings/background', {
+      method: 'PATCH',
+      body: { backgroundUrl },
+    });
   },
 
   async setLineMode(lineMode: LineMode): Promise<{ lineMode: LineMode }> {

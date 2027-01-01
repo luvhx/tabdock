@@ -353,6 +353,7 @@ import {
   X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import { syncServerBackground } from '../backgroundSync';
 import type {
   BootstrapResponse,
   ContainerOptionsResponse,
@@ -605,6 +606,7 @@ async function loadInitial(): Promise<void> {
   try {
     const response = await api.getBootstrap();
     bootstrap.value = response;
+    void syncServerBackground(response.settings.backgroundUrl);
     document.title = `标签管理 · ${response.panelTitle}`;
     try {
       status.value = await api.getStatus();

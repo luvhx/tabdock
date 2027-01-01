@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { groupInputSchema, tagInputSchema } from '../src/server/schemas.js';
+import {
+  backgroundUpdateSchema,
+  groupInputSchema,
+  tagInputSchema,
+} from '../src/server/schemas.js';
 import { ConfigStore } from '../src/server/store.js';
 import type { TagInput } from '../src/server/types.js';
 
@@ -80,6 +84,21 @@ describe('group validation', () => {
   });
 });
 
+describe('background setting validation', () => {
+  it('accepts empty and http background URLs', () => {
+    expect(backgroundUpdateSchema.safeParse({ backgroundUrl: '' }).success).toBe(true);
+    expect(
+      backgroundUpdateSchema.safeParse({ backgroundUrl: 'https://example.com/bg.jpg' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects non-http background URLs', () => {
+    expect(
+      backgroundUpdateSchema.safeParse({ backgroundUrl: 'javascript:alert(1)' }).success,
+    ).toBe(false);
+  });
+});
+
 describe('ConfigStore', () => {
   let directory: string;
   let store: ConfigStore;
@@ -96,7 +115,7 @@ describe('ConfigStore', () => {
   it('starts with an empty list, groups, primary line mode and a v2 file', () => {
     expect(store.getTabs()).toEqual([]);
     expect(store.getGroups()).toEqual([]);
-    expect(store.getSettings()).toEqual({ lineMode: 'primary' });
+    expect(store.getSettings()).toEqual({ lineMode: 'primary', backgroundUrl: '' });
     expect(fs.existsSync(path.join(directory, 'config.json'))).toBe(true);
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'config.json'), 'utf8')) as {
       version: number;
@@ -148,7 +167,11 @@ describe('ConfigStore', () => {
     expect(store.getTag(third.id)?.groupId).toBeNull();
     expect(store.deleteGroup(home.id)).toBe(false);
 
-    expect(store.setLineMode('backup')).toEqual({ lineMode: 'backup' });
+    expect(store.setLineMode('backup')).toEqual({ lineMode: 'backup', backgroundUrl: '' });
+    expect(store.setBackgroundUrl('https://example.com/bg.jpg')).toEqual({
+      lineMode: 'backup',
+      backgroundUrl: 'https://example.com/bg.jpg',
+    });
     expect(store.deleteTag(second.id)).toBe(true);
     expect(store.deleteTag(second.id)).toBe(false);
 
@@ -156,6 +179,7 @@ describe('ConfigStore', () => {
     expect(reloaded.getTabs().map((tag) => tag.name)).toEqual(['NAS (updated)', 'Third']);
     expect(reloaded.getGroups().map((group) => group.name)).toEqual(['网络']);
     expect(reloaded.getSettings().lineMode).toBe('backup');
+    expect(reloaded.getSettings().backgroundUrl).toBe('https://example.com/bg.jpg');
   });
 
   it('rejects duplicate group names and unknown group assignments', () => {
@@ -206,6 +230,23 @@ describe('ConfigStore', () => {
     expect(saved.version).toBe(2);
     expect(saved.groups.map((group) => group.name)).toEqual(['家庭服务', '网络']);
     expect('group' in (saved.tabs[0] ?? {})).toBe(false);
+    expect(migrated.getSettings().backgroundUrl).toBe('');
+  });
+
+  it('defaults a missing background URL in existing v2 configs', () => {
+    const file = path.join(directory, 'v2-no-background.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 2,
+        settings: { lineMode: 'primary' },
+        groups: [],
+        tabs: [],
+      }),
+      'utf8',
+    );
+    const loaded = new ConfigStore(file);
+    expect(loaded.getSettings()).toEqual({ lineMode: 'primary', backgroundUrl: '' });
   });
 
   it('rejects reorder lists that do not match the current tags or groups', () => {

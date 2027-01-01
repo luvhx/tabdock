@@ -5,7 +5,7 @@
 
     <main class="login-card">
       <div class="login-theme">
-        <ThemeMenu />
+        <ThemeMenu :background-editable="false" />
       </div>
       <div class="login-brand">
         <div class="brand-mark brand-mark--large" aria-hidden="true">
@@ -63,6 +63,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Loader2, LogIn } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import { syncPublicBackground } from '../backgroundSync';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const route = useRoute();
@@ -105,5 +106,11 @@ async function submit(): Promise<void> {
 
 onMounted(() => {
   document.title = '登录 · TabDock';
+  void api
+    .getPublicBackground()
+    .then((response) => syncPublicBackground(response.backgroundUrl))
+    .catch(() => {
+      // The login page can still use the cached background.
+    });
 });
 </script>

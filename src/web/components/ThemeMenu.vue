@@ -127,7 +127,7 @@
             </label>
           </section>
 
-          <section class="theme-section">
+          <section v-if="backgroundEditable" class="theme-section">
             <div class="theme-section-head">
               <h3>背景图片</h3>
             </div>
@@ -143,13 +143,15 @@
                   maxlength="2048"
                   placeholder="https://example.com/background.jpg"
                   aria-label="背景图片 URL"
+                  :disabled="backgroundBusy"
                 />
               </label>
-              <button type="submit" class="btn btn-primary btn-sm">应用</button>
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="backgroundBusy">应用</button>
               <button
                 v-if="theme.backgroundUrl"
                 type="button"
                 class="btn btn-secondary btn-sm"
+                :disabled="backgroundBusy"
                 @click="clearBackground"
               >
                 <Trash2 :size="14" />
@@ -209,14 +211,23 @@ import {
   Trash2,
   X,
 } from '@lucide/vue';
-import { useTheme } from '../theme';
+import { api, ApiError } from '../api';
+import { markBackgroundSynced } from '../backgroundSync';
+import { normalizeBackgroundUrl, useTheme } from '../theme';
 
+const props = withDefaults(
+  defineProps<{
+    backgroundEditable?: boolean;
+  }>(),
+  { backgroundEditable: true },
+);
 const { theme, presets, setMode, setPreset, setCustomAccent, setBackground, setGlass, resetTheme } =
   useTheme();
 const open = ref(false);
 const dialog = ref<HTMLElement | null>(null);
 const backgroundInput = ref('');
 const backgroundError = ref('');
+const backgroundBusy = ref(false);
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -258,26 +269,48 @@ function handleCustomColor(event: Event): void {
   setCustomAccent(value);
 }
 
-function applyBackground(): void {
-  const error = setBackground(backgroundInput.value);
-  if (error) {
-    backgroundError.value = error;
+function backgroundErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message;
+  }
+  return error instanceof Error ? error.message : '保存背景设置失败';
+}
+
+async function saveBackground(value: string): Promise<void> {
+  if (backgroundBusy.value || !props.backgroundEditable) {
     return;
   }
+  const normalized = normalizeBackgroundUrl(value);
+  if (normalized === null) {
+    backgroundError.value = '请输入有效的 http:// 或 https:// 图片地址（不超过 2048 个字符）';
+    return;
+  }
+  backgroundBusy.value = true;
   backgroundError.value = '';
-  backgroundInput.value = theme.backgroundUrl;
+  try {
+    const response = await api.setBackgroundUrl(normalized);
+    setBackground(response.backgroundUrl);
+    backgroundInput.value = theme.backgroundUrl;
+    markBackgroundSynced();
+  } catch (caught) {
+    backgroundError.value = backgroundErrorMessage(caught);
+  } finally {
+    backgroundBusy.value = false;
+  }
+}
+
+function applyBackground(): void {
+  void saveBackground(backgroundInput.value);
 }
 
 function clearBackground(): void {
-  setBackground('');
-  backgroundError.value = '';
-  backgroundInput.value = '';
+  void saveBackground('');
 }
 
 function handleResetTheme(): void {
   resetTheme();
   backgroundError.value = '';
-  backgroundInput.value = '';
+  backgroundInput.value = theme.backgroundUrl;
 }
 
 function onKeydown(event: KeyboardEvent): void {

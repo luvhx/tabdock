@@ -227,7 +227,6 @@ export function resetTheme(): void {
     state.mode = 'auto';
     state.accent = DEFAULT_ACCENT;
     state.accent2 = DEFAULT_ACCENT_2;
-    state.backgroundUrl = '';
     state.glass = true;
     persist();
     applyTheme();

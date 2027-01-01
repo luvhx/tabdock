@@ -45,7 +45,7 @@ function invalidConfigMessage(
 function defaultData(): PanelData {
   return {
     version: 2,
-    settings: { lineMode: 'primary' },
+    settings: { lineMode: 'primary', backgroundUrl: '' },
     groups: [],
     tabs: [],
   };
@@ -312,6 +312,13 @@ export class ConfigStore {
   setLineMode(lineMode: LineMode): Settings {
     const next = structuredClone(this.data);
     next.settings.lineMode = lineMode;
+    this.commit(next);
+    return structuredClone(next.settings);
+  }
+
+  setBackgroundUrl(backgroundUrl: string): Settings {
+    const next = structuredClone(this.data);
+    next.settings.backgroundUrl = backgroundUrl.trim();
     this.commit(next);
     return structuredClone(next.settings);
   }
