@@ -132,50 +132,52 @@
 }
 
 :root[data-glass='true'] {
-  --glass-filter: blur(18px) saturate(1.12);
-  --glass-filter-strong: blur(24px) saturate(1.15);
-  --surface: rgba(15, 25, 43, 0.56);
+  --glass-filter: blur(30px) saturate(1.32) brightness(1.04);
+  --glass-filter-strong: blur(42px) saturate(1.36) brightness(1.05);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 38%);
+  --surface: var(--glass-sheen), rgba(15, 25, 43, 0.56);
   --surface-2: rgba(8, 14, 25, 0.44);
   --muted: #99acc5;
   --muted-2: #7b8fa8;
-  --sidebar-bg: linear-gradient(180deg, rgba(9, 16, 29, 0.72), rgba(7, 12, 22, 0.58));
-  --topbar-bg: rgba(7, 12, 22, 0.5);
-  --card-bg: linear-gradient(145deg, rgba(16, 27, 47, 0.64), rgba(9, 16, 29, 0.48));
-  --card-bg-soft: linear-gradient(145deg, rgba(16, 27, 47, 0.58), rgba(9, 16, 29, 0.42));
-  --card-bg-hover: linear-gradient(145deg, rgba(18, 33, 56, 0.74), rgba(10, 18, 33, 0.56));
-  --row-bg: linear-gradient(145deg, rgba(16, 27, 47, 0.6), rgba(9, 16, 29, 0.46));
-  --row-bg-hover: linear-gradient(145deg, rgba(18, 32, 54, 0.74), rgba(10, 18, 33, 0.56));
-  --modal-bg: linear-gradient(180deg, rgba(15, 26, 45, 0.74), rgba(10, 18, 34, 0.62));
+  --sidebar-bg: var(--glass-sheen), linear-gradient(180deg, rgba(9, 16, 29, 0.72), rgba(7, 12, 22, 0.58));
+  --topbar-bg: var(--glass-sheen), rgba(7, 12, 22, 0.5);
+  --card-bg: var(--glass-sheen), linear-gradient(145deg, rgba(16, 27, 47, 0.64), rgba(9, 16, 29, 0.48));
+  --card-bg-soft: var(--glass-sheen), linear-gradient(145deg, rgba(16, 27, 47, 0.58), rgba(9, 16, 29, 0.42));
+  --card-bg-hover: var(--glass-sheen), linear-gradient(145deg, rgba(18, 33, 56, 0.74), rgba(10, 18, 33, 0.56));
+  --row-bg: var(--glass-sheen), linear-gradient(145deg, rgba(16, 27, 47, 0.6), rgba(9, 16, 29, 0.46));
+  --row-bg-hover: var(--glass-sheen), linear-gradient(145deg, rgba(18, 32, 54, 0.74), rgba(10, 18, 33, 0.56));
+  --modal-bg: var(--glass-sheen), linear-gradient(180deg, rgba(15, 26, 45, 0.74), rgba(10, 18, 34, 0.62));
   --modal-footer-bg: rgba(8, 14, 25, 0.4);
-  --login-card-bg: linear-gradient(180deg, rgba(16, 27, 47, 0.66), rgba(10, 18, 32, 0.52));
+  --login-card-bg: var(--glass-sheen), linear-gradient(180deg, rgba(16, 27, 47, 0.66), rgba(10, 18, 32, 0.52));
   --empty-bg: rgba(15, 25, 43, 0.22);
   --input-bg: rgba(5, 10, 19, 0.4);
-  --source-item-bg: rgba(13, 22, 38, 0.55);
+  --source-item-bg: var(--glass-sheen), rgba(13, 22, 38, 0.55);
   --container-picker-bg: rgba(7, 12, 22, 0.3);
   --modal-backdrop-bg: rgba(2, 6, 15, 0.58);
   --frame-overlay-bg: rgba(7, 12, 22, 0.6);
 }
 
 :root[data-theme='light'][data-glass='true'] {
-  --glass-filter: blur(18px) saturate(1.12);
-  --glass-filter-strong: blur(24px) saturate(1.15);
-  --surface: rgba(255, 255, 255, 0.58);
+  --glass-filter: blur(30px) saturate(1.32) brightness(1.04);
+  --glass-filter-strong: blur(42px) saturate(1.36) brightness(1.05);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 42%);
+  --surface: var(--glass-sheen), rgba(255, 255, 255, 0.58);
   --surface-2: rgba(255, 255, 255, 0.42);
   --muted: #52647b;
   --muted-2: #6f7f95;
-  --sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(238, 246, 255, 0.52));
-  --topbar-bg: rgba(255, 255, 255, 0.5);
-  --card-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.66), rgba(246, 250, 255, 0.48));
-  --card-bg-soft: linear-gradient(145deg, rgba(255, 255, 255, 0.6), rgba(244, 249, 255, 0.42));
-  --card-bg-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(241, 248, 255, 0.58));
-  --row-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(244, 249, 255, 0.46));
-  --row-bg-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.8), rgba(240, 247, 255, 0.56));
-  --modal-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(244, 249, 255, 0.62));
+  --sidebar-bg: var(--glass-sheen), linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(238, 246, 255, 0.52));
+  --topbar-bg: var(--glass-sheen), rgba(255, 255, 255, 0.5);
+  --card-bg: var(--glass-sheen), linear-gradient(145deg, rgba(255, 255, 255, 0.66), rgba(246, 250, 255, 0.48));
+  --card-bg-soft: var(--glass-sheen), linear-gradient(145deg, rgba(255, 255, 255, 0.6), rgba(244, 249, 255, 0.42));
+  --card-bg-hover: var(--glass-sheen), linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(241, 248, 255, 0.58));
+  --row-bg: var(--glass-sheen), linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(244, 249, 255, 0.46));
+  --row-bg-hover: var(--glass-sheen), linear-gradient(145deg, rgba(255, 255, 255, 0.8), rgba(240, 247, 255, 0.56));
+  --modal-bg: var(--glass-sheen), linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(244, 249, 255, 0.62));
   --modal-footer-bg: rgba(240, 245, 251, 0.42);
-  --login-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(244, 249, 255, 0.5));
+  --login-card-bg: var(--glass-sheen), linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(244, 249, 255, 0.5));
   --empty-bg: rgba(255, 255, 255, 0.35);
   --input-bg: rgba(255, 255, 255, 0.55);
-  --source-item-bg: rgba(255, 255, 255, 0.58);
+  --source-item-bg: var(--glass-sheen), rgba(255, 255, 255, 0.58);
   --container-picker-bg: rgba(247, 250, 255, 0.5);
   --modal-backdrop-bg: rgba(15, 23, 42, 0.25);
   --frame-overlay-bg: rgba(248, 250, 252, 0.6);
