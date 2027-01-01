@@ -851,18 +851,12 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
+  margin-bottom: 30px;
 }
 
-.login-brand span {
+.login-brand h1 {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .login-card h1 {
@@ -878,7 +872,6 @@ p {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-top: 30px;
 }
 
 .login-submit {

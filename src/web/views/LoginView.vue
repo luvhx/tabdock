@@ -11,10 +11,8 @@
         <div class="brand-mark brand-mark--large" aria-hidden="true">
           <BrandLogo />
         </div>
-        <span>{{ branding.panelTitle }}</span>
+        <h1>登录到 {{ branding.panelTitle }}</h1>
       </div>
-
-      <h1>登录到 {{ branding.panelTitle }}</h1>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
@@ -24,7 +22,7 @@
             type="text"
             name="username"
             autocomplete="username"
-            placeholder="admin"
+            placeholder="输入用户名"
             autofocus
             :disabled="submitting"
           />
