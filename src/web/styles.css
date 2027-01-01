@@ -2085,6 +2085,48 @@ p {
     background 0.18s ease;
 }
 
+.admin-group-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-group-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 38px;
+}
+
+.admin-group-empty-tags {
+  padding: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+.drag-spacer {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+}
+
+.admin-group-row .group-toggle {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  border-radius: 8px;
+}
+
+.group-toggle svg {
+  transition: transform 0.16s ease;
+}
+
+.group-toggle.expanded svg {
+  transform: rotate(90deg);
+}
+
 .admin-group-identity {
   display: flex;
   flex: 1;
@@ -2167,6 +2209,21 @@ p {
 body.is-sort-dragging {
   cursor: grabbing;
   user-select: none;
+}
+
+.sort-drag-ghost {
+  position: fixed !important;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  margin: 0 !important;
+  pointer-events: none;
+  opacity: 0.94;
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  transform-origin: top left;
+  will-change: transform;
+  transition: none !important;
 }
 
 .admin-row.is-dragging,
@@ -2818,6 +2875,10 @@ body.is-sort-dragging {
   .admin-group-row {
     gap: 8px;
     padding: 8px;
+  }
+
+  .admin-group-tags {
+    margin-left: 0;
   }
 
   .admin-group-count {

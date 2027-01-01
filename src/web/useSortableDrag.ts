@@ -1,8 +1,14 @@
 import { onBeforeUnmount, ref, type Ref } from 'vue';
 
+export interface SortableDragContext {
+  container: HTMLElement;
+  ids: string[];
+}
+
 interface SortableDragOptions {
-  container: Ref<HTMLElement | null>;
-  ids: () => string[];
+  container?: Ref<HTMLElement | null>;
+  ids?: () => string[];
+  itemSelector?: string;
   disabled?: () => boolean;
   onReorder: (ids: string[]) => void | Promise<void>;
 }
@@ -11,15 +17,22 @@ export function useSortableDrag(options: SortableDragOptions) {
   const draggingId = ref<string | null>(null);
   const overId = ref<string | null>(null);
   let sourceIndex = -1;
+  let activeContainer: HTMLElement | null = null;
+  let activeIds: string[] = [];
+  let ghost: HTMLElement | null = null;
+  let ghostOffsetX = 0;
+  let ghostOffsetY = 0;
 
   function isDisabled(): boolean {
     return options.disabled?.() ?? false;
   }
 
-  function itemElements(): HTMLElement[] {
-    return Array.from(
-      options.container.value?.querySelectorAll<HTMLElement>('[data-sort-id]') ?? [],
-    );
+  function selector(): string {
+    return options.itemSelector ?? '[data-sort-id]';
+  }
+
+  function itemElements(container: HTMLElement | null = activeContainer): HTMLElement[] {
+    return Array.from(container?.querySelectorAll<HTMLElement>(selector()) ?? []);
   }
 
   function targetIndexAt(clientY: number): number | null {
@@ -44,16 +57,50 @@ export function useSortableDrag(options: SortableDragOptions) {
     return nearestIndex;
   }
 
+  function placeGhost(clientX: number, clientY: number): void {
+    if (!ghost) {
+      return;
+    }
+    ghost.style.transform = `translate(${clientX - ghostOffsetX}px, ${clientY - ghostOffsetY}px) scale(1.015)`;
+  }
+
+  function createGhost(source: HTMLElement, clientX: number, clientY: number): void {
+    const rect = source.getBoundingClientRect();
+    ghostOffsetX = clientX - rect.left;
+    ghostOffsetY = clientY - rect.top;
+    ghost = source.cloneNode(true) as HTMLElement;
+    ghost.classList.remove('is-dragging', 'is-drop-target');
+    ghost.classList.add('sort-drag-ghost');
+    ghost.removeAttribute('data-group-sort-id');
+    ghost.removeAttribute('data-tag-sort-id');
+    ghost.removeAttribute('data-sort-id');
+    ghost.removeAttribute('id');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.setAttribute('inert', '');
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    document.body.appendChild(ghost);
+    placeGhost(clientX, clientY);
+  }
+
+  function removeGhost(): void {
+    ghost?.remove();
+    ghost = null;
+  }
+
   function cleanup(): void {
     window.removeEventListener('pointermove', handleMove);
     window.removeEventListener('pointerup', handleUp);
     window.removeEventListener('pointercancel', handleCancel);
     window.removeEventListener('keydown', handleEscape);
     window.removeEventListener('blur', handleWindowBlur);
+    removeGhost();
     document.body.classList.remove('is-sort-dragging');
     draggingId.value = null;
     overId.value = null;
     sourceIndex = -1;
+    activeContainer = null;
+    activeIds = [];
   }
 
   function handleMove(event: PointerEvent): void {
@@ -61,11 +108,12 @@ export function useSortableDrag(options: SortableDragOptions) {
       return;
     }
     event.preventDefault();
+    placeGhost(event.clientX, event.clientY);
     const index = targetIndexAt(event.clientY);
     if (index === null) {
       return;
     }
-    overId.value = options.ids()[index] ?? null;
+    overId.value = activeIds[index] ?? null;
 
     const edge = 90;
     if (event.clientY < edge) {
@@ -78,7 +126,7 @@ export function useSortableDrag(options: SortableDragOptions) {
   function finish(commit: boolean): void {
     const from = sourceIndex;
     const targetId = overId.value;
-    const ids = options.ids();
+    const ids = [...activeIds];
     cleanup();
     if (!commit || from < 0 || !targetId) {
       return;
@@ -115,18 +163,32 @@ export function useSortableDrag(options: SortableDragOptions) {
     finish(false);
   }
 
-  function start(event: PointerEvent, index: number): void {
+  function start(
+    event: PointerEvent,
+    index: number,
+    context?: SortableDragContext,
+  ): void {
     if (isDisabled() || (event.pointerType === 'mouse' && event.button !== 0)) {
       return;
     }
-    event.preventDefault();
-    const id = options.ids()[index];
-    if (!id) {
+    const container = context?.container ?? options.container?.value ?? null;
+    const ids = context?.ids ?? options.ids?.() ?? [];
+    const id = ids[index];
+    if (!container || !id) {
       return;
     }
+
+    event.preventDefault();
+    const source =
+      (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>(selector()) ?? null;
     sourceIndex = index;
+    activeContainer = container;
+    activeIds = [...ids];
     draggingId.value = id;
     overId.value = id;
+    if (source) {
+      createGhost(source, event.clientX, event.clientY);
+    }
     document.body.classList.add('is-sort-dragging');
     window.addEventListener('pointermove', handleMove, { passive: false });
     window.addEventListener('pointerup', handleUp);
@@ -135,12 +197,16 @@ export function useSortableDrag(options: SortableDragOptions) {
     window.addEventListener('blur', handleWindowBlur);
   }
 
-  function onKeydown(event: KeyboardEvent, index: number): void {
+  function onKeydown(
+    event: KeyboardEvent,
+    index: number,
+    context?: SortableDragContext,
+  ): void {
     if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || isDisabled()) {
       return;
     }
     const target = index + (event.key === 'ArrowUp' ? -1 : 1);
-    const ids = options.ids();
+    const ids = context?.ids ?? options.ids?.() ?? [];
     if (target < 0 || target >= ids.length) {
       return;
     }

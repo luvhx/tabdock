@@ -119,184 +119,196 @@
             </form>
           </div>
 
-          <div v-if="groups.length" ref="groupListRef" class="admin-group-list">
-            <div
-              v-for="(group, index) in groups"
-              :key="group.id"
-              class="admin-group-row"
-              :class="{
-                'is-dragging': draggingGroupId === group.id,
-                'is-drop-target': overGroupId === group.id && draggingGroupId !== group.id,
-              }"
-              :data-sort-id="group.id"
+          <div v-if="adminSections.length" ref="groupListRef" class="admin-group-list">
+            <section
+              v-for="(section, sectionIndex) in adminSections"
+              :key="section.id ?? '__ungrouped__'"
+              class="admin-group-section"
             >
-              <button
-                type="button"
-                class="icon-button drag-handle"
-                title="拖拽排序；聚焦后可用上下方向键移动"
-                :aria-label="`拖拽排序分组：${group.name}`"
-                :disabled="groupSortDisabled"
-                @pointerdown="startGroupDrag($event, index)"
-                @keydown="handleGroupSortKeydown($event, index)"
+              <div
+                class="admin-group-row"
+                :class="{
+                  'is-dragging': section.group && draggingGroupId === section.group.id,
+                  'is-drop-target':
+                    section.group && overGroupId === section.group.id && draggingGroupId !== section.group.id,
+                }"
+                :data-group-sort-id="section.group?.id"
               >
-                <GripVertical :size="18" />
-              </button>
+                <button
+                  v-if="section.group"
+                  type="button"
+                  class="icon-button drag-handle"
+                  title="拖拽排序；聚焦后可用上下方向键移动"
+                  :aria-label="`拖拽排序分组：${section.group.name}`"
+                  :disabled="groupSortDisabled"
+                  @pointerdown="startGroupDrag($event, sectionIndex)"
+                  @keydown="handleGroupSortKeydown($event, sectionIndex)"
+                >
+                  <GripVertical :size="18" />
+                </button>
+                <span v-else class="drag-spacer" aria-hidden="true"></span>
 
-              <div class="admin-group-identity">
-                <template v-if="editingGroupId === group.id">
-                  <input
-                    v-model="editingGroupName"
-                    class="admin-group-input"
-                    type="text"
-                    maxlength="60"
-                    :data-group-edit="group.id"
-                    :disabled="groupBusy"
-                    aria-label="分组名称"
-                    @keydown.enter.prevent="saveGroupEdit(group)"
-                    @keydown.esc.prevent="cancelGroupEdit"
-                  />
-                </template>
-                <strong v-else>{{ group.name }}</strong>
+                <button
+                  type="button"
+                  class="icon-button group-toggle"
+                  :class="{ expanded: isSectionExpanded(section.id) }"
+                  :aria-expanded="isSectionExpanded(section.id)"
+                  :aria-label="`${isSectionExpanded(section.id) ? '折叠' : '展开'}${section.title}`"
+                  :title="isSectionExpanded(section.id) ? '折叠分组' : '展开分组'"
+                  :disabled="section.group !== null && editingGroupId === section.group.id"
+                  @click="toggleSection(section.id)"
+                >
+                  <ChevronRight :size="17" />
+                </button>
+
+                <div class="admin-group-identity">
+                  <template v-if="section.group && editingGroupId === section.group.id">
+                    <input
+                      v-model="editingGroupName"
+                      class="admin-group-input"
+                      type="text"
+                      maxlength="60"
+                      :data-group-edit="section.group.id"
+                      :disabled="groupBusy"
+                      aria-label="分组名称"
+                      @keydown.enter.prevent="saveGroupEdit(section.group)"
+                      @keydown.esc.prevent="cancelGroupEdit"
+                    />
+                  </template>
+                  <strong v-else>{{ section.title }}</strong>
+                </div>
+
+                <span class="admin-group-count">{{ section.tags.length }} 个标签</span>
+
+                <div v-if="section.group" class="admin-group-actions">
+                  <template v-if="editingGroupId === section.group.id">
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="保存"
+                      aria-label="保存分组名称"
+                      :disabled="groupBusy"
+                      @click="saveGroupEdit(section.group)"
+                    >
+                      <Check :size="17" />
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="取消"
+                      aria-label="取消编辑分组"
+                      :disabled="groupBusy"
+                      @click="cancelGroupEdit"
+                    >
+                      <X :size="17" />
+                    </button>
+                  </template>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="重命名分组"
+                      aria-label="重命名分组"
+                      :disabled="groupBusy || orderBusy"
+                      @click="startGroupEdit(section.group)"
+                    >
+                      <Pencil :size="17" />
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-button icon-button--danger"
+                      title="删除分组"
+                      aria-label="删除分组"
+                      :disabled="groupBusy || orderBusy"
+                      @click="deleteGroup(section.group)"
+                    >
+                      <Trash2 :size="17" />
+                    </button>
+                  </template>
+                </div>
               </div>
 
-              <span class="admin-group-count">{{ groupTagCount(group.id) }} 个标签</span>
+              <div v-if="isSectionExpanded(section.id)" class="admin-group-tags" data-tag-list>
+                <article
+                  v-for="(tag, tagIndex) in section.tags"
+                  :key="tag.id"
+                  class="admin-row"
+                  :class="{
+                    'is-dragging': draggingTagId === tag.id,
+                    'is-drop-target': overTagId === tag.id && draggingTagId !== tag.id,
+                  }"
+                  :data-tag-sort-id="tag.id"
+                >
+                  <div class="admin-order">
+                    <button
+                      type="button"
+                      class="icon-button drag-handle"
+                      title="拖拽排序；聚焦后可用上下方向键移动"
+                      :aria-label="`拖拽排序：${tag.name}`"
+                      :disabled="orderBusy || groupBusy"
+                      @pointerdown="beginTagDrag($event, tagIndex)"
+                      @keydown="handleTagSortKeydown($event, tagIndex)"
+                    >
+                      <GripVertical :size="18" />
+                    </button>
+                  </div>
 
-              <div class="admin-group-actions">
-                <template v-if="editingGroupId === group.id">
-                  <button
-                    type="button"
-                    class="icon-button"
-                    title="保存"
-                    aria-label="保存分组名称"
-                    :disabled="groupBusy"
-                    @click="saveGroupEdit(group)"
-                  >
-                    <Check :size="17" />
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-button"
-                    title="取消"
-                    aria-label="取消编辑分组"
-                    :disabled="groupBusy"
-                    @click="cancelGroupEdit"
-                  >
-                    <X :size="17" />
-                  </button>
-                </template>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="icon-button"
-                    title="重命名分组"
-                    aria-label="重命名分组"
-                    :disabled="groupBusy || orderBusy"
-                    @click="startGroupEdit(group)"
-                  >
-                    <Pencil :size="17" />
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-button icon-button--danger"
-                    title="删除分组"
-                    aria-label="删除分组"
-                    :disabled="groupBusy || orderBusy"
-                    @click="deleteGroup(group)"
-                  >
-                    <Trash2 :size="17" />
-                  </button>
-                </template>
+                  <div class="admin-identity">
+                    <TagIcon :src="tag.iconUrl" :name="tag.name" :size="40" />
+                    <div class="admin-name-block">
+                      <strong>{{ tag.name }}</strong>
+                      <span class="admin-meta">
+                        <span class="admin-id">#{{ tag.id.slice(0, 8) }}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="admin-urls">
+                    <span class="admin-url">
+                      <em>主</em>
+                      <code :title="tag.urlPrimary">{{ tag.urlPrimary }}</code>
+                    </span>
+                    <span class="admin-url">
+                      <em>备</em>
+                      <code v-if="tag.urlBackup" :title="tag.urlBackup">{{ tag.urlBackup }}</code>
+                      <span v-else class="admin-url-empty">未设置备用地址</span>
+                    </span>
+                  </div>
+
+                  <div class="admin-status">
+                    <span class="status-mode-badge" :class="`mode-${tag.statusMode}`">
+                      {{ statusModeLabel(tag.statusMode) }}
+                    </span>
+                    <span v-if="tag.statusMode === 'onepanel'" class="admin-status-detail" :title="tag.containers.join('、')">
+                      {{ tag.containers.length ? tag.containers.join('、') : '未选择容器' }}
+                    </span>
+                    <span v-else-if="tag.statusMode === 'http'" class="admin-status-detail">跟随当前线路 URL</span>
+                    <span v-else class="admin-status-detail">仅显示标签</span>
+                  </div>
+
+                  <div class="admin-row-actions">
+                    <button type="button" class="icon-button" title="编辑" aria-label="编辑" @click="openEdit(tag)">
+                      <Pencil :size="17" />
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-button icon-button--danger"
+                      title="删除"
+                      aria-label="删除"
+                      @click="deleteTag(tag)"
+                    >
+                      <Trash2 :size="17" />
+                    </button>
+                  </div>
+                </article>
+                <div v-if="!section.tags.length" class="admin-group-empty-tags">这个分组还没有标签</div>
               </div>
-            </div>
+            </section>
           </div>
           <div v-else class="admin-group-empty">还没有分组</div>
         </section>
 
-        <div v-if="tabs.length" class="admin-list-head" aria-hidden="true">
-          <span>排序</span>
-          <span>标签</span>
-          <span>线路 URL</span>
-          <span>状态来源</span>
-          <span>操作</span>
-        </div>
-
-        <div v-if="tabs.length" ref="tagListRef" class="admin-list">
-          <article
-            v-for="(tag, index) in tabs"
-            :key="tag.id"
-            class="admin-row"
-            :class="{
-              'is-dragging': draggingTagId === tag.id,
-              'is-drop-target': overTagId === tag.id && draggingTagId !== tag.id,
-            }"
-            :data-sort-id="tag.id"
-          >
-            <div class="admin-order">
-              <button
-                type="button"
-                class="icon-button drag-handle"
-                title="拖拽排序；聚焦后可用上下方向键移动"
-                :aria-label="`拖拽排序：${tag.name}`"
-                :disabled="orderBusy || groupBusy"
-                @pointerdown="startTagDrag($event, index)"
-                @keydown="handleTagSortKeydown($event, index)"
-              >
-                <GripVertical :size="18" />
-              </button>
-            </div>
-
-            <div class="admin-identity">
-              <TagIcon :src="tag.iconUrl" :name="tag.name" :size="40" />
-              <div class="admin-name-block">
-                <strong>{{ tag.name }}</strong>
-                <span class="admin-meta">
-                  <span class="admin-group">{{ tagGroupName(tag.groupId) }}</span>
-                  <span class="admin-id">#{{ tag.id.slice(0, 8) }}</span>
-                </span>
-              </div>
-            </div>
-
-            <div class="admin-urls">
-              <span class="admin-url">
-                <em>主</em>
-                <code :title="tag.urlPrimary">{{ tag.urlPrimary }}</code>
-              </span>
-              <span class="admin-url">
-                <em>备</em>
-                <code v-if="tag.urlBackup" :title="tag.urlBackup">{{ tag.urlBackup }}</code>
-                <span v-else class="admin-url-empty">未设置备用地址</span>
-              </span>
-            </div>
-
-            <div class="admin-status">
-              <span class="status-mode-badge" :class="`mode-${tag.statusMode}`">
-                {{ statusModeLabel(tag.statusMode) }}
-              </span>
-              <span v-if="tag.statusMode === 'onepanel'" class="admin-status-detail" :title="tag.containers.join('、')">
-                {{ tag.containers.length ? tag.containers.join('、') : '未选择容器' }}
-              </span>
-              <span v-else-if="tag.statusMode === 'http'" class="admin-status-detail">跟随当前线路 URL</span>
-              <span v-else class="admin-status-detail">仅显示标签</span>
-            </div>
-
-            <div class="admin-row-actions">
-              <button type="button" class="icon-button" title="编辑" aria-label="编辑" @click="openEdit(tag)">
-                <Pencil :size="17" />
-              </button>
-              <button
-                type="button"
-                class="icon-button icon-button--danger"
-                title="删除"
-                aria-label="删除"
-                @click="deleteTag(tag)"
-              >
-                <Trash2 :size="17" />
-              </button>
-            </div>
-          </article>
-        </div>
-
-        <div v-else class="empty-state empty-state--admin">
+        <div v-if="!tabs.length" class="empty-state empty-state--admin">
           <div class="empty-icon"><Plus :size="22" /></div>
           <strong>还没有标签</strong>
           <p>创建第一个标签后，它会同时出现在展示页侧边栏和总览快捷方式中。</p>
@@ -330,6 +342,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  ChevronRight,
   GripVertical,
   Loader2,
   LogOut,
@@ -355,6 +368,15 @@ import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 import { useSortableDrag } from '../useSortableDrag';
 
+interface AdminSection {
+  id: string | null;
+  title: string;
+  group: Group | null;
+  tags: Tag[];
+}
+
+const UNGROUPED_SECTION_KEY = '__ungrouped__';
+
 const bootstrap = ref<BootstrapResponse | null>(null);
 const status = ref<StatusResponse | null>(null);
 const loading = ref(true);
@@ -369,7 +391,6 @@ const orderBusy = ref(false);
 const groupBusy = ref(false);
 const containersLoading = ref(false);
 const containerResponse = ref<ContainerOptionsResponse | null>(null);
-const tagListRef = ref<HTMLElement | null>(null);
 const groupListRef = ref<HTMLElement | null>(null);
 const newGroupName = ref('');
 const editingGroupId = ref<string | null>(null);
@@ -378,13 +399,60 @@ let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
 const groups = computed<Group[]>(() => bootstrap.value?.groups ?? []);
-const groupNames = computed(() => new Map(groups.value.map((group) => [group.id, group.name])));
+const adminSections = computed<AdminSection[]>(() => {
+  const tagsByGroup = new Map<string, Tag[]>();
+  const ungrouped: Tag[] = [];
+  const knownGroupIds = new Set(groups.value.map((group) => group.id));
+
+  for (const tag of tabs.value) {
+    if (tag.groupId && knownGroupIds.has(tag.groupId)) {
+      const existing = tagsByGroup.get(tag.groupId);
+      if (existing) {
+        existing.push(tag);
+      } else {
+        tagsByGroup.set(tag.groupId, [tag]);
+      }
+    } else {
+      ungrouped.push(tag);
+    }
+  }
+
+  const sections: AdminSection[] = groups.value.map((group) => ({
+    id: group.id,
+    title: group.name,
+    group,
+    tags: tagsByGroup.get(group.id) ?? [],
+  }));
+  if (ungrouped.length) {
+    sections.push({ id: null, title: '未分组', group: null, tags: ungrouped });
+  }
+  return sections;
+});
 const groupSortDisabled = computed(
   () => orderBusy.value || groupBusy.value || editingGroupId.value !== null,
 );
+const expandedSections = ref<string[]>([]);
 
-function tagGroupName(groupId: string | null): string {
-  return groupId ? (groupNames.value.get(groupId) ?? '未分组') : '未分组';
+function sectionKey(groupId: string | null): string {
+  return groupId ?? UNGROUPED_SECTION_KEY;
+}
+
+function isSectionExpanded(groupId: string | null): boolean {
+  return expandedSections.value.includes(sectionKey(groupId));
+}
+
+function toggleSection(groupId: string | null): void {
+  const key = sectionKey(groupId);
+  expandedSections.value = expandedSections.value.includes(key)
+    ? expandedSections.value.filter((item) => item !== key)
+    : [...expandedSections.value, key];
+}
+
+function expandSection(groupId: string | null): void {
+  const key = sectionKey(groupId);
+  if (!expandedSections.value.includes(key)) {
+    expandedSections.value = [...expandedSections.value, key];
+  }
 }
 
 function groupTagCount(groupId: string): number {
@@ -401,14 +469,41 @@ function groupNameExists(name: string, excludeId?: string): boolean {
 const {
   draggingId: draggingTagId,
   overId: overTagId,
-  start: startTagDrag,
-  onKeydown: handleTagSortKeydown,
+  start: startTagDragRaw,
+  onKeydown: onTagKeydownRaw,
 } = useSortableDrag({
-  container: tagListRef,
-  ids: () => tabs.value.map((tag) => tag.id),
+  itemSelector: '[data-tag-sort-id]',
   disabled: () => orderBusy.value || groupBusy.value,
-  onReorder: (ids) => reorderTagIds(ids),
+  onReorder: (ids) => reorderTagSubset(ids),
 });
+
+function tagListForEvent(event: Event): HTMLElement | null {
+  return (
+    (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>('[data-tag-list]') ?? null
+  );
+}
+
+function tagIdsIn(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('[data-tag-sort-id]'))
+    .map((element) => element.dataset.tagSortId)
+    .filter((id): id is string => Boolean(id));
+}
+
+function beginTagDrag(event: PointerEvent, index: number): void {
+  const container = tagListForEvent(event);
+  if (!container) {
+    return;
+  }
+  startTagDragRaw(event, index, { container, ids: tagIdsIn(container) });
+}
+
+function handleTagSortKeydown(event: KeyboardEvent, index: number): void {
+  const container = tagListForEvent(event);
+  if (!container) {
+    return;
+  }
+  onTagKeydownRaw(event, index, { container, ids: tagIdsIn(container) });
+}
 
 const {
   draggingId: draggingGroupId,
@@ -418,6 +513,7 @@ const {
 } = useSortableDrag({
   container: groupListRef,
   ids: () => groups.value.map((group) => group.id),
+  itemSelector: '[data-group-sort-id]',
   disabled: () => groupSortDisabled.value,
   onReorder: (ids) => reorderGroupIds(ids),
 });
@@ -556,6 +652,7 @@ function openCreate(): void {
 }
 
 function openEdit(tag: Tag): void {
+  expandSection(tag.groupId);
   editingTag.value = tag;
   modalError.value = '';
   modalOpen.value = true;
@@ -586,12 +683,14 @@ async function saveTag(input: TagInput): Promise<void> {
         ...bootstrap.value,
         tabs: bootstrap.value.tabs.map((tag) => (tag.id === updated.id ? updated : tag)),
       };
+      expandSection(updated.groupId);
     } else {
       const created = await api.createTab(input);
       bootstrap.value = {
         ...bootstrap.value,
         tabs: [...bootstrap.value.tabs, created],
       };
+      expandSection(created.groupId);
     }
     modalOpen.value = false;
     editingTag.value = null;
@@ -639,6 +738,35 @@ async function reorderTagIds(ids: string[]): Promise<void> {
   } finally {
     orderBusy.value = false;
   }
+}
+
+async function reorderTagSubset(ids: string[]): Promise<void> {
+  if (orderBusy.value || groupBusy.value || !bootstrap.value) {
+    return;
+  }
+  const current = tabs.value;
+  const wanted = new Set(ids);
+  const byId = new Map(current.map((tag) => [tag.id, tag]));
+  const positions: number[] = [];
+  for (let index = 0; index < current.length; index += 1) {
+    const tag = current[index];
+    if (tag && wanted.has(tag.id)) {
+      positions.push(index);
+    }
+  }
+  if (positions.length !== ids.length) {
+    return;
+  }
+
+  const nextTabs = [...current];
+  for (let index = 0; index < positions.length; index += 1) {
+    const tag = byId.get(ids[index]!);
+    if (!tag) {
+      return;
+    }
+    nextTabs[positions[index]!] = tag;
+  }
+  await reorderTagIds(nextTabs.map((tag) => tag.id));
 }
 
 async function reorderGroupIds(ids: string[]): Promise<void> {
@@ -774,6 +902,10 @@ async function deleteGroup(group: Group): Promise<void> {
     }
     if (editingGroupId.value === group.id) {
       cancelGroupEdit();
+    }
+    expandedSections.value = expandedSections.value.filter((key) => key !== group.id);
+    if (count > 0) {
+      expandSection(null);
     }
   } catch (caught) {
     pageError.value = errorMessage(caught);
