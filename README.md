@@ -12,7 +12,7 @@ TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧
 | --- | --- |
 | ![登录页](docs/screenshots/login.png) | ![总览](docs/screenshots/overview.png) |
 
-| 外观与主题 / 品牌设置 | 在线图标库 |
+| 外观与主题 / 站点标识 | 在线图标库 |
 | --- | --- |
 | ![外观与主题](docs/screenshots/theme.png) | ![在线图标库](docs/screenshots/icon-library.png) |
 
@@ -24,7 +24,7 @@ TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧
 
 - 标签支持名称、自定义图标 URL、主备两个线路 URL；标签页面只保留一条顶栏，iframe 获得更多垂直空间；
 - 分组独立于标签管理并支持拖拽排序；标签和分组都可以拖拽排序，侧边栏和总览快捷方式按分组展示；
-- 标签编辑页可搜索在线图标库，选择图标后自动填入 Iconify SVG URL；
+- 标签编辑页可搜索 Iconify 与 Dashboard Icons 图标库，选择图标后自动填入在线图标 URL；
 - 全局“主线路 / 备用线路”切换，所有标签、iframe 和 HTTP 探测同时跟随；
 - 总览页展示同机 1Panel 的宿主机状态、容器状态、标签快捷方式和服务状态；
 - 支持自定义 Logo URL、全局面板名称、全局背景图片、主题色、明暗模式、毛玻璃和可调节宽度的侧边栏；
@@ -84,7 +84,7 @@ cp .env.example .env
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `PANEL_TITLE` | `TabQuay` | 默认面板名称；在“外观与主题 → 品牌”保存后以界面设置为准 |
+| `PANEL_TITLE` | `TabQuay` | 默认面板名称；在“外观与主题 → 站点标识”保存后以界面设置为准 |
 | `PANEL_USERNAME` | `admin` | 登录用户名 |
 | `PANEL_PASSWORD` / `PANEL_PASSWORD_FILE` | 无 | 登录密码；文件形式可用于 Docker secret |
 | `SESSION_SECRET` / `SESSION_SECRET_FILE` | 自动生成 | 会话签名密钥；更换后现有会话失效 |
@@ -119,7 +119,7 @@ docker compose logs -f panel
 固定镜像版本：
 
 ```env
-TABQUAY_TAG=2.2.2
+TABQUAY_TAG=2.3.0
 ```
 
 默认只监听宿主机 `127.0.0.1:8090`。首次验证：
@@ -168,7 +168,7 @@ server {
 - `/admin`：标签管理页，没有单独的管理员密码，与展示页共用登录会话；
 - 默认会话有效期 7 天；修改 `PANEL_PASSWORD` 或 `SESSION_SECRET` 后需要重新登录。
 
-登录页会读取服务端公开的品牌设置，显示自定义 Logo 和面板名称；品牌修改入口只在登录后显示。
+登录页会读取服务端公开的站点标识设置，显示自定义 Logo 和面板名称；站点标识修改入口只在登录后显示。
 
 ### 标签、图标和分组
 
@@ -182,9 +182,11 @@ server {
 
 图标 URL 可以直接填写，也可以在标签编辑弹窗中点击“图标库”搜索并选取：
 
-- 通过 Iconify 聚合 SVG Logos、Simple Icons、Skill Icons、Devicon、Lucide、Tabler、Phosphor、Remix Icon、Material Design Icons、Material Symbols、Font Awesome 等图标集；
-- 选中后直接填入 `https://api.iconify.design/...` 在线地址，不需要上传文件；
-- 搜索由访问端浏览器直接请求 `api.iconify.design`，需要访问端能够访问外网；图标本身也以在线 URL 加载；
+- Iconify：SVG Logos、Simple Icons、Skill Icons、Devicon、Lucide、Tabler、Phosphor、Remix Icon、Material Design Icons、Material Symbols、Font Awesome 等；
+- Dashboard Icons：面向自托管应用和服务的图标集；
+- 选中后直接填入对应的 Iconify 或 Dashboard Icons 在线地址，不需要上传文件；
+- 搜索由面板后端代理请求 Iconify 和 Dashboard Icons 并缓存，需要服务器能够访问外网；
+- 已识别的 Iconify / Dashboard Icons 图标在面板内通过同源缓存代理显示；自定义外部图标 URL 仍由浏览器直接加载；
 - 图标来源与许可由各图标库提供，请遵守对应许可。
 
 分组行为：
@@ -214,7 +216,7 @@ server {
 
 系统指标默认每 5 秒、容器列表每 15 秒、HTTP 探测每 30 秒刷新一次，所有数据由后端缓存。1Panel 不可用时，容器型标签显示未知，HTTP 标签仍会继续工作。
 
-### 外观、品牌与侧边栏
+### 外观、站点标识与侧边栏
 
 登录页、展示页和管理页都有“外观与主题”设置。
 
@@ -225,16 +227,16 @@ server {
 - 折叠状态和宽度保存在当前浏览器，不影响其他设备；
 - 移动端使用抽屉，宽度固定。
 
-主题和品牌：
+主题和站点标识：
 
 - 外观模式支持“跟随系统 / 浅色 / 深色”；
 - 主题色提供青蓝、翡翠、紫罗兰、琥珀、玫瑰、海蓝、樱花预设，也可以自定义颜色；
 - 毛玻璃默认开启，可在“外观与主题”中关闭；
 - 背景图片支持填写 `http://` 或 `https://` 图片 URL，由访问端浏览器直接加载，不经过面板后端代理；
-- Logo URL 和面板名称保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题 → 品牌”修改；
+- Logo URL 和面板名称保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题 → 站点标识”修改；
 - Logo 支持 `http://`、`https://` 或站内 `/` 开头的路径，留空使用默认 Logo；面板名称留空使用 `PANEL_TITLE` 环境变量；
-- 背景图片 URL 也保存在服务端配置中，所有设备共享；背景和品牌修改仅在登录后开放；
-- “恢复默认”只恢复外观模式、主题色和毛玻璃，不会清除背景或品牌设置；
+- 背景图片 URL 也保存在服务端配置中，所有设备共享；背景和站点标识修改仅在登录后开放；
+- “恢复默认”只恢复外观模式、主题色和毛玻璃，不会清除背景或站点标识设置；
 - 外观模式、主题色、毛玻璃、侧边栏折叠状态和宽度保存在当前浏览器，不会同步到其他设备。
 
 ## 1Panel 集成
@@ -286,7 +288,7 @@ docker compose cp panel:/app/data/config.json ./config.backup.json
 - `settings.lineMode`、`settings.backgroundUrl`；
 - `settings.panelTitle`、`settings.logoUrl`。
 
-启动时会自动迁移 v1 配置；旧版 v2 文件缺少背景、品牌字段时按空值处理，由服务端默认值兜底。
+启动时会自动迁移 v1 配置；旧版 v2 文件缺少背景、站点标识字段时按空值处理，由服务端默认值兜底。
 
 ## 开发与测试
 
@@ -315,7 +317,8 @@ Vite 在 `5173` 启动，并把 `/api` 代理到本地 `8090`。生产/测试请
 - 1Panel HMAC 签名和 API 响应解析；
 - 线路 URL 解析、HTTP 状态分类和容器状态聚合；
 - 配置持久化、排序、删除、设置保存和 v1/v2 迁移；
-- 标签、分组和品牌设置的数据校验；
+- 标签、分组和站点标识设置的数据校验；
+- 图标库搜索、Dashboard Icons 匹配和图标代理路径映射；
 - 主题和背景 URL 工具。
 
 本地联调可以运行伪 1Panel 服务：
@@ -331,7 +334,7 @@ node test/mock-onepanel.mjs
 - **容器状态一直未知**：确认标签绑定的是 1Panel 容器列表中的准确名称；宿主机直接部署的服务请改用 HTTP 探测。
 - **登录后被踢回登录页**：使用反向代理时，确认转发了 `Host`、`X-Forwarded-For`、`X-Forwarded-Proto`，并设置 `TRUST_PROXY=1`。
 - **iframe 白屏**：目标站可能发送了 `X-Frame-Options` 或 CSP `frame-ancestors`，也可能因为面板 HTTPS 而目标为 HTTP 被混合内容拦截；请使用“新窗口打开”或调整目标服务。
-- **图标搜索没有结果**：确认访问端可以访问 `api.iconify.design`；也可以直接粘贴图标 URL。若自定义 Logo 加载失败，会自动回退到默认 Logo。
+- **图标搜索没有结果**：确认服务器可以访问 `api.iconify.design`、`dashboardicons.com` 和 `cdn.jsdelivr.net`；也可以直接粘贴图标 URL。若自定义 Logo 加载失败，会自动回退到默认 Logo。
 - **HTTP 状态有延迟**：默认每 30 秒探测一次；可以调整 `CONTAINER_POLL_MS` 和 `HTTP_POLL_MS`。
 
 ## 安全与已知限制
@@ -342,5 +345,5 @@ node test/mock-onepanel.mjs
 - 1Panel API Key 是较高权限凭据，只放在后端；如果不希望面板容器持有它，可以另行增加只读状态采集器作为隔离层；
 - 标签 iframe、自定义图标和背景由浏览器直接加载外部地址，只添加可信 URL；面板只能保护自己的登录和状态数据，不能替外部站点完成认证；
 - HTTP 探测由管理员配置的标签 URL 触发，属于服务端请求能力；只给可信管理员开放管理页，并限制后台外网访问范围；
-- 在线图标搜索依赖 `api.iconify.design`；图标版权和许可由对应图标库提供；
+- 在线图标搜索和代理依赖服务器访问 `api.iconify.design`、`dashboardicons.com`、`cdn.jsdelivr.net`；图标版权和许可由对应图标库提供；
 - 不提供多用户、角色权限、systemd 进程级探测、通用反向代理或 iframe 跨站登录态修复。

@@ -12,7 +12,7 @@
           <header class="modal-header">
             <div>
               <h2 id="icon-library-title">在线图标</h2>
-              <p class="icon-library-subtitle">搜索 Iconify 收录的开源图标库，选中后直接填入图标 URL</p>
+              <p class="icon-library-subtitle">搜索 Iconify 与 Dashboard Icons 收录的开源图标库，选中后直接填入图标 URL</p>
             </div>
             <button type="button" class="icon-button" title="关闭" aria-label="关闭" @click="close">
               <X :size="19" />
@@ -85,7 +85,16 @@
                   @click="selectIcon(icon)"
                 >
                   <span class="icon-library-preview" :style="iconStyle(icon.name)">
-                    <img :src="icon.url" :alt="icon.id" loading="lazy" />
+                    <img
+                      v-if="!failedPreviews[icon.id]"
+                      :src="icon.previewUrl"
+                      :alt="icon.id"
+                      decoding="async"
+                      @error="markPreviewFailed(icon.id)"
+                    />
+                    <span v-else class="icon-library-preview-fallback">
+                      {{ icon.name.slice(0, 1).toUpperCase() }}
+                    </span>
                   </span>
                   <span class="icon-library-name">{{ icon.name }}</span>
                   <span class="icon-library-source">{{ icon.collection }}</span>
@@ -104,7 +113,9 @@
             <p class="icon-library-note">
               图标来自
               <a href="https://iconify.design/" target="_blank" rel="noopener noreferrer">Iconify</a>
-              及其开源图标库，请遵守各自许可。
+              和
+              <a href="https://dashboardicons.com/" target="_blank" rel="noopener noreferrer">Dashboard Icons</a>
+              及其上游图标库，请遵守各自许可。
             </p>
             <button type="button" class="btn btn-secondary" @click="close">取消</button>
           </footer>
@@ -117,21 +128,9 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { AlertTriangle, Loader2, RefreshCw, Search, X } from '@lucide/vue';
+import { api } from '../api';
+import type { IconSearchItem } from '../types';
 import { iconStyle } from '../utils';
-
-interface IconItem {
-  id: string;
-  prefix: string;
-  name: string;
-  url: string;
-  collection: string;
-}
-
-interface IconifySearchResponse {
-  icons?: string[];
-  total?: number;
-  collections?: Record<string, { name?: string }>;
-}
 
 interface LibraryGroup {
   label: string;
@@ -140,7 +139,11 @@ interface LibraryGroup {
 
 const LIBRARY_GROUPS: LibraryGroup[] = [
   {
-    label: '品牌 Logo',
+    label: '自托管应用',
+    items: [{ value: 'dashboard-icons', label: 'Dashboard Icons' }],
+  },
+  {
+    label: '应用 Logo',
     items: [
       { value: 'logos', label: 'SVG Logos' },
       { value: 'simple-icons', label: 'Simple Icons' },
@@ -167,7 +170,6 @@ const LIBRARY_GROUPS: LibraryGroup[] = [
     ],
   },
 ];
-const ALL_PREFIXES = LIBRARY_GROUPS.flatMap((group) => group.items.map((item) => item.value));
 const SUGGESTIONS = ['github', 'docker', 'server', 'nas', 'home', 'media', 'music', 'photos'];
 
 const props = withDefaults(
@@ -187,16 +189,13 @@ const emit = defineEmits<{
 const searchInput = ref<HTMLInputElement | null>(null);
 const query = ref('');
 const library = ref('all');
-const icons = ref<IconItem[]>([]);
+const icons = ref<IconSearchItem[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const error = ref('');
+const failedPreviews = ref<Record<string, boolean>>({});
 let searchTimer: number | undefined;
 let activeController: AbortController | null = null;
-
-function iconUrl(prefix: string, name: string): string {
-  return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`;
-}
 
 function initialSearchQuery(): string {
   const candidate = props.initialQuery.trim();
@@ -233,43 +232,21 @@ async function runSearch(): Promise<void> {
   activeController = controller;
   loading.value = true;
   error.value = '';
-  const params = new URLSearchParams({
-    query: term,
-    limit: '72',
-    prefixes: library.value === 'all' ? ALL_PREFIXES.join(',') : library.value,
-  });
   try {
-    const response = await fetch(`https://api.iconify.design/search?${params.toString()}`, {
-      signal: controller.signal,
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const payload = (await response.json()) as IconifySearchResponse;
+    const payload = await api.searchIcons(term, library.value, 72, controller.signal);
     if (controller.signal.aborted) {
       return;
     }
-    const collections = payload.collections ?? {};
-    icons.value = (payload.icons ?? []).map((id) => {
-      const separator = id.indexOf(':');
-      const prefix = separator >= 0 ? id.slice(0, separator) : '';
-      const name = separator >= 0 ? id.slice(separator + 1) : id;
-      return {
-        id,
-        prefix,
-        name,
-        url: iconUrl(prefix, name),
-        collection: collections[prefix]?.name ?? prefix,
-      };
-    });
-    total.value = payload.total ?? icons.value.length;
+    icons.value = payload.icons;
+    total.value = payload.total;
+    failedPreviews.value = {};
   } catch (caught) {
     if (controller.signal.aborted) {
       return;
     }
     icons.value = [];
     total.value = 0;
-    error.value = caught instanceof Error ? `无法连接在线图标库：${caught.message}` : '无法连接在线图标库';
+    error.value = caught instanceof Error ? caught.message : '无法加载在线图标';
   } finally {
     if (activeController === controller) {
       loading.value = false;
@@ -277,7 +254,11 @@ async function runSearch(): Promise<void> {
   }
 }
 
-function selectIcon(icon: IconItem): void {
+function markPreviewFailed(id: string): void {
+  failedPreviews.value = { ...failedPreviews.value, [id]: true };
+}
+
+function selectIcon(icon: IconSearchItem): void {
   emit('select', icon.url);
 }
 
@@ -317,6 +298,7 @@ watch(
       total.value = 0;
       error.value = '';
       loading.value = false;
+      failedPreviews.value = {};
       void nextTick(() => searchInput.value?.focus());
       if (query.value.trim()) {
         scheduleSearch();

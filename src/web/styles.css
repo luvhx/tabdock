@@ -2811,6 +2811,14 @@ body.is-sort-dragging {
   object-fit: cover;
 }
 
+.icon-library-preview-fallback {
+  position: relative;
+  z-index: 1;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .icon-library-name,
 .icon-library-source {
   max-width: 100%;

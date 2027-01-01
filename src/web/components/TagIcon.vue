@@ -7,7 +7,7 @@
   >
     <img
       v-if="showImage"
-      :src="src"
+      :src="imageSrc"
       :alt="name"
       loading="lazy"
       referrerpolicy="no-referrer"
@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { iconStyle, initialForName } from '../utils';
+import { iconStyle, initialForName, proxiedIconUrl } from '../utils';
 
 const props = withDefaults(
   defineProps<{
@@ -34,6 +34,7 @@ const props = withDefaults(
 
 const failed = ref(false);
 const showImage = computed(() => Boolean(props.src && !failed.value));
+const imageSrc = computed(() => proxiedIconUrl(props.src));
 const initial = computed(() => initialForName(props.name));
 
 watch(

@@ -5,6 +5,7 @@ import type {
   BrandingResponse,
   ContainerOptionsResponse,
   Group,
+  IconSearchResponse,
   LineMode,
   StatusResponse,
   Tag,
@@ -36,6 +37,7 @@ interface RequestOptions {
   body?: unknown;
   skipAuthRedirect?: boolean;
   withCsrf?: boolean;
+  signal?: AbortSignal;
 }
 
 function redirectToLogin(): void {
@@ -63,8 +65,12 @@ async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: 'same-origin',
+      signal: options.signal,
     });
-  } catch {
+  } catch (caught) {
+    if (options.signal?.aborted) {
+      throw caught;
+    }
     throw new ApiError('无法连接服务器，请检查网络后重试', 0);
   }
 
@@ -143,6 +149,16 @@ export const api = {
       method: 'PATCH',
       body: { panelTitle, logoUrl },
     });
+  },
+
+  async searchIcons(
+    query: string,
+    library: string,
+    limit = 72,
+    signal?: AbortSignal,
+  ): Promise<IconSearchResponse> {
+    const params = new URLSearchParams({ query, library, limit: String(limit) });
+    return apiFetch<IconSearchResponse>(`/api/icons/search?${params.toString()}`, { signal });
   },
 
   async setBackgroundUrl(backgroundUrl: string): Promise<BackgroundSettingResponse> {

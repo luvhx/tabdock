@@ -170,7 +170,7 @@
 
           <section v-if="brandingEditable" class="theme-section">
             <div class="theme-section-head">
-              <h3>品牌</h3>
+              <h3>站点标识</h3>
             </div>
             <form class="branding-form" @submit.prevent="applyBranding">
               <label class="branding-field">
@@ -203,7 +203,7 @@
               <button type="submit" class="btn btn-primary btn-sm" :disabled="brandingBusy">应用</button>
             </form>
             <p v-if="brandingError" class="form-error" role="alert">{{ brandingError }}</p>
-            <p class="branding-hint">面板名称和 Logo 全站共享，登录页也会同步显示；留空会用默认值。</p>
+            <p class="branding-hint">站点名称和 Logo 全站共享，登录页也会同步显示；留空会用默认值。</p>
           </section>
 
           <div class="theme-preview">
@@ -375,7 +375,7 @@ async function applyBranding(): Promise<void> {
     panelTitleInput.value = response.panelTitle;
     logoInput.value = response.logoUrl;
   } catch (caught) {
-    brandingError.value = settingsErrorMessage(caught, '保存品牌设置失败');
+    brandingError.value = settingsErrorMessage(caught, '保存站点标识失败');
   } finally {
     brandingBusy.value = false;
   }

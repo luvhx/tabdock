@@ -180,3 +180,19 @@ export function isHttpUrl(value: string): boolean {
     return false;
   }
 }
+
+export function proxiedIconUrl(src: string): string {
+  const iconify = src.match(
+    /^https?:\/\/api\.iconify\.design\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\.svg(?:\?.*)?$/i,
+  );
+  if (iconify) {
+    return `/api/public/icons/iconify/${iconify[1]}/${iconify[2]}.svg`;
+  }
+  const dashboard = src.match(
+    /^https?:\/\/cdn\.jsdelivr\.net\/gh\/homarr-labs\/dashboard-icons(?:@[^/]+)?\/(svg|png|webp)\/([a-z0-9][a-z0-9-]*\.\1)(?:\?.*)?$/i,
+  );
+  if (dashboard) {
+    return `/api/public/icons/dashboard/${dashboard[1]}/${dashboard[2]}`;
+  }
+  return src;
+}

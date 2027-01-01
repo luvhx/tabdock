@@ -7,6 +7,14 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import type { z } from 'zod';
 import type { AppEnv } from './env.js';
+import {
+  getDashboardIcon,
+  getIconifyIcon,
+  isSupportedIconLibrary,
+  isValidDashboardIcon,
+  isValidIconifyIcon,
+  searchIcons,
+} from './icons.js';
 import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
@@ -149,7 +157,7 @@ export function createApp(deps: AppDependencies): express.Express {
                 scriptSrc: ["'self'"],
                 styleSrc: ["'self'", "'unsafe-inline'"],
                 imgSrc: ["'self'", 'data:', 'http:', 'https:'],
-                connectSrc: ["'self'", 'https://api.iconify.design'],
+                connectSrc: ["'self'"],
                 fontSrc: ["'self'", 'data:'],
                 frameSrc: ['http:', 'https:'],
                 formAction: ["'self'"],
@@ -249,6 +257,53 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/public/branding',
     route((_req, res) => {
       res.json(effectiveBranding(env, store));
+    }),
+  );
+
+  app.get(
+    '/api/public/icons/iconify/:prefix/:file',
+    route(async (req, res) => {
+      const prefix = routeParam(req, 'prefix');
+      const file = routeParam(req, 'file');
+      if (!file.endsWith('.svg')) {
+        res.status(404).end();
+        return;
+      }
+      const name = file.slice(0, -4);
+      if (!isValidIconifyIcon(prefix, name)) {
+        res.status(404).end();
+        return;
+      }
+      try {
+        const icon = await getIconifyIcon(prefix, name);
+        res.setHeader('Content-Type', icon.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        res.send(icon.body);
+      } catch {
+        res.status(502).end();
+      }
+    }),
+  );
+
+  app.get(
+    '/api/public/icons/dashboard/:format/:file',
+    route(async (req, res) => {
+      const format = routeParam(req, 'format');
+      const file = routeParam(req, 'file');
+      const extension = `.${format}`;
+      const slug = file.endsWith(extension) ? file.slice(0, -extension.length) : '';
+      if (!isValidDashboardIcon(format, slug)) {
+        res.status(404).end();
+        return;
+      }
+      try {
+        const icon = await getDashboardIcon(format, slug);
+        res.setHeader('Content-Type', icon.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        res.send(icon.body);
+      } catch {
+        res.status(502).end();
+      }
     }),
   );
 
@@ -366,6 +421,31 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
 
+  app.get(
+    '/api/icons/search',
+    route(async (req, res) => {
+      const query = typeof req.query.query === 'string' ? req.query.query.trim() : '';
+      if (query.length > 80) {
+        throw new HttpError(400, '搜索关键词不能超过 80 个字符');
+      }
+      const library = typeof req.query.library === 'string' ? req.query.library : 'all';
+      if (!isSupportedIconLibrary(library)) {
+        throw new HttpError(400, '不支持的图标库');
+      }
+      const rawLimit = typeof req.query.limit === 'string' ? Number(req.query.limit) : 72;
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 96) : 72;
+      if (!query) {
+        res.json({ icons: [], total: 0 });
+        return;
+      }
+      try {
+        res.json(await searchIcons(query, library, limit));
+      } catch (error) {
+        throw new HttpError(502, error instanceof Error ? error.message : '无法获取在线图标');
+      }
+    }),
+  );
+
   app.patch(
     '/api/settings/line-mode',
     route((req, res) => {
@@ -388,7 +468,7 @@ export function createApp(deps: AppDependencies): express.Express {
   app.patch(
     '/api/settings/branding',
     route((req, res) => {
-      const input = parseOrThrow(brandingUpdateSchema, req.body, '品牌设置');
+      const input = parseOrThrow(brandingUpdateSchema, req.body, '站点标识设置');
       store.setBranding(input.panelTitle, input.logoUrl);
       res.json(effectiveBranding(env, store));
     }),

@@ -46,6 +46,22 @@ export interface BrandingResponse {
   logoUrl: string;
 }
 
+export type IconSource = 'iconify' | 'dashboard-icons';
+
+export interface IconSearchItem {
+  id: string;
+  name: string;
+  url: string;
+  previewUrl: string;
+  collection: string;
+  source: IconSource;
+}
+
+export interface IconSearchResponse {
+  icons: IconSearchItem[];
+  total: number;
+}
+
 export interface HostInfo {
   hostname: string;
   os: string;
