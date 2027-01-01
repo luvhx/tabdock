@@ -201,9 +201,10 @@ const reloadSignals = reactive<Record<string, number>>({});
 const SIDEBAR_STORAGE_KEY = 'tabquay.sidebar.v1';
 const LEGACY_SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'tabquay.sidebar.width.v1';
-const DEFAULT_SIDEBAR_WIDTH = 272;
-const MIN_SIDEBAR_WIDTH = 220;
-const MAX_SIDEBAR_WIDTH = 380;
+const DEFAULT_SIDEBAR_WIDTH = 232;
+const MIN_SIDEBAR_WIDTH = 196;
+const MAX_SIDEBAR_WIDTH = 320;
+const LEGACY_DEFAULT_SIDEBAR_WIDTH = 272;
 const sidebarCollapsed = ref(readSidebarPreference());
 const sidebarWidth = ref(readSidebarWidth());
 const sidebarResizing = ref(false);
@@ -298,7 +299,10 @@ function readSidebarWidth(): number {
       return DEFAULT_SIDEBAR_WIDTH;
     }
     const parsed = Number(raw);
-    return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : DEFAULT_SIDEBAR_WIDTH;
+    if (!Number.isFinite(parsed) || parsed === LEGACY_DEFAULT_SIDEBAR_WIDTH) {
+      return DEFAULT_SIDEBAR_WIDTH;
+    }
+    return clampSidebarWidth(parsed);
   } catch {
     return DEFAULT_SIDEBAR_WIDTH;
   }

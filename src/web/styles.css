@@ -887,7 +887,7 @@ p {
 .display-shell {
   position: relative;
   display: grid;
-  grid-template-columns: var(--sidebar-width, 272px) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width, 232px) minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
 }
@@ -904,9 +904,9 @@ body.is-sidebar-resizing {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   height: 100vh;
-  padding: 22px 16px 16px;
+  padding: 16px 12px 12px;
   overflow: hidden;
   border-right: 1px solid var(--border);
   background: var(--sidebar-bg);
@@ -922,7 +922,7 @@ body.is-sidebar-resizing {
   z-index: 45;
   top: 0;
   bottom: 0;
-  left: var(--sidebar-width, 272px);
+  left: var(--sidebar-width, 232px);
   width: 8px;
   transform: translateX(-50%);
   outline: none;
@@ -1152,9 +1152,9 @@ body.is-sidebar-resizing {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 18px;
-  min-height: 64px;
-  padding: 10px 30px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 22px;
   border-bottom: 1px solid var(--border);
   background: var(--topbar-bg);
   backdrop-filter: blur(18px);
@@ -1168,7 +1168,7 @@ body.is-sidebar-resizing {
 .topbar-title h1 {
   overflow: hidden;
   color: var(--text);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -1193,7 +1193,7 @@ body.is-sidebar-resizing {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 13px;
+  gap: 10px;
 }
 
 .line-switch {
@@ -3306,7 +3306,7 @@ body.is-sort-dragging {
     position: fixed;
     z-index: 60;
     inset: 0 auto 0 0;
-    width: min(310px, 88vw);
+    width: min(280px, 84vw);
     transform: translateX(-102%);
     transition: transform 0.22s ease;
   }
@@ -3335,7 +3335,7 @@ body.is-sort-dragging {
   }
 
   .topbar {
-    padding: 10px 22px;
+    padding: 8px 18px;
   }
 
   .display-alerts {
@@ -3435,12 +3435,12 @@ body.is-sort-dragging {
 
   .topbar {
     gap: 11px;
-    min-height: 58px;
-    padding: 9px 16px;
+    min-height: 52px;
+    padding: 8px 14px;
   }
 
   .topbar-title h1 {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   .topbar-tag-meta {
@@ -4001,11 +4001,11 @@ body.is-sort-dragging {
 /* Collapsible sidebar rail */
 @media (min-width: 981px) {
   .display-shell.sidebar-collapsed {
-    grid-template-columns: 78px minmax(0, 1fr);
+    grid-template-columns: 68px minmax(0, 1fr);
   }
 
   .sidebar.is-collapsed {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
 
   .sidebar.is-collapsed .brand {
@@ -4023,8 +4023,8 @@ body.is-sort-dragging {
   }
 
   .sidebar.is-collapsed .brand-mark {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
 
   .sidebar.is-collapsed .side-nav {
