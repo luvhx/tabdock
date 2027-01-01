@@ -44,6 +44,22 @@
               </select>
             </div>
 
+            <div v-if="library === 'local'" class="icon-library-local-tools">
+              <span class="icon-library-local-note">
+                {{ cleanupNotice || '清理时会保留标签和站点标识正在使用的图标。' }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="cleaning || loading"
+                @click="cleanupUnused"
+              >
+                <Loader2 v-if="cleaning" :size="14" class="spin" />
+                <Trash2 v-else :size="14" />
+                清理未使用
+              </button>
+            </div>
+
             <div class="icon-library-suggestions">
               <span>试试：</span>
               <button
@@ -125,7 +141,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { AlertTriangle, Loader2, RefreshCw, Search, X } from '@lucide/vue';
+import { AlertTriangle, Loader2, RefreshCw, Search, Trash2, X } from '@lucide/vue';
 import { api } from '../api';
 import type { IconSearchItem } from '../types';
 import { iconStyle } from '../utils';
@@ -195,6 +211,8 @@ const icons = ref<IconSearchItem[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const error = ref('');
+const cleaning = ref(false);
+const cleanupNotice = ref('');
 const failedPreviews = ref<Record<string, boolean>>({});
 let searchTimer: number | undefined;
 let activeController: AbortController | null = null;
@@ -282,6 +300,28 @@ function close(): void {
   emit('close');
 }
 
+async function cleanupUnused(): Promise<void> {
+  if (cleaning.value || loading.value) {
+    return;
+  }
+  if (!window.confirm('将删除未被任何标签或站点标识使用的本地图标，确定继续吗？')) {
+    return;
+  }
+  cleaning.value = true;
+  cleanupNotice.value = '';
+  try {
+    const result = await api.cleanupLocalIcons(props.currentUrl ? [props.currentUrl] : []);
+    cleanupNotice.value = result.removed.length
+      ? `已清理 ${result.removed.length} 个未使用图标`
+      : '没有未使用的本地图标';
+    await runSearch();
+  } catch (caught) {
+    cleanupNotice.value = caught instanceof Error ? caught.message : '清理本地图标失败';
+  } finally {
+    cleaning.value = false;
+  }
+}
+
 watch(query, (value) => {
   if (!value.trim() && library.value !== 'local') {
     cancelPending();
@@ -294,6 +334,7 @@ watch(query, (value) => {
 });
 
 watch(library, () => {
+  cleanupNotice.value = '';
   if (!query.value.trim() && library.value !== 'local') {
     cancelPending();
     icons.value = [];
@@ -313,6 +354,8 @@ watch(
       icons.value = [];
       total.value = 0;
       error.value = '';
+      cleanupNotice.value = '';
+      cleaning.value = false;
       loading.value = false;
       failedPreviews.value = {};
       void nextTick(() => searchInput.value?.focus());

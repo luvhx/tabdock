@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LocalIconStore } from '../src/server/localIcons.js';
+import { LocalIconStore, localIconFileName } from '../src/server/localIcons.js';
 
 const safeSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="#123456"/></svg>';
 
@@ -49,6 +49,22 @@ describe('LocalIconStore', () => {
       ),
     ).toThrow('SVG 文件包含不支持的内容');
     expect(() => store.save(Buffer.from('not an image'), 'note.txt')).toThrow('仅支持');
+  });
+
+  it('removes only local icons that are no longer referenced', () => {
+    const first = store.save(Buffer.from(safeSvg), 'first.svg');
+    const second = store.save(Buffer.from(safeSvg), 'second.svg');
+    const firstFile = localIconFileName(first.iconUrl);
+    const secondFile = localIconFileName(second.iconUrl);
+    expect(firstFile).toBeTruthy();
+    expect(secondFile).toBeTruthy();
+    expect(localIconFileName('https://example.com/icon.svg')).toBeNull();
+    expect(localIconFileName('/api/public/icons/local/../config.json')).toBeNull();
+
+    const removed = store.removeUnreferenced(new Set([firstFile!]));
+    expect(removed).toEqual([secondFile]);
+    expect(store.read(firstFile!)).not.toBeNull();
+    expect(store.read(secondFile!)).toBeNull();
   });
 
   it('extracts an icon from a tag page with a relative icon link', async () => {

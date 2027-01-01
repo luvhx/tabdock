@@ -187,6 +187,23 @@ function localIconUrl(fileName: string): string {
   return `/api/public/icons/local/${encodeURIComponent(fileName)}`;
 }
 
+export function localIconFileName(iconUrl: string): string | null {
+  const prefix = '/api/public/icons/local/';
+  if (!iconUrl.startsWith(prefix)) {
+    return null;
+  }
+  const raw = iconUrl.slice(prefix.length);
+  if (!raw || raw.includes('/') || raw.includes('?') || raw.includes('#')) {
+    return null;
+  }
+  try {
+    const fileName = decodeURIComponent(raw);
+    return isSafeFileName(fileName) ? fileName : null;
+  } catch {
+    return null;
+  }
+}
+
 function decodeHtmlEntities(value: string): string {
   return value
     .replace(/&amp;/g, '&')
@@ -378,6 +395,40 @@ export class LocalIconStore {
     } catch {
       return null;
     }
+  }
+
+  remove(fileName: string): boolean {
+    if (!isSafeFileName(fileName)) {
+      return false;
+    }
+    try {
+      fs.unlinkSync(path.join(this.directory, fileName));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  removeUnreferenced(referenced: ReadonlySet<string>): string[] {
+    let fileNames: string[] = [];
+    try {
+      fileNames = fs
+        .readdirSync(this.directory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && isSafeFileName(entry.name))
+        .map((entry) => entry.name);
+    } catch {
+      return [];
+    }
+    const removed: string[] = [];
+    for (const fileName of fileNames) {
+      if (referenced.has(fileName)) {
+        continue;
+      }
+      if (this.remove(fileName)) {
+        removed.push(fileName);
+      }
+    }
+    return removed.sort();
   }
 
   search(query: string, limit = 72): IconSearchResponse {

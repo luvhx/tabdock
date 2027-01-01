@@ -16,7 +16,7 @@ import {
   searchIcons,
   type IconSearchItem,
 } from './icons.js';
-import { LocalIconStore } from './localIcons.js';
+import { LocalIconStore, localIconFileName } from './localIcons.js';
 import type { ConfigStore } from './store.js';
 import type { StatusService } from './status.js';
 import {
@@ -124,6 +124,30 @@ function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
 export function createApp(deps: AppDependencies): express.Express {
   const { env, store, status } = deps;
   const localIcons = new LocalIconStore(path.join(env.dataDir, 'icons'));
+  const referencedLocalIcons = (extraUrls: string[] = []): Set<string> => {
+    const settings = store.getSettings();
+    const urls = [
+      settings.logoUrl,
+      settings.backgroundUrl,
+      ...store.getTabs().map((tag) => tag.iconUrl),
+      ...extraUrls,
+    ];
+    const files = new Set<string>();
+    for (const url of urls) {
+      const fileName = localIconFileName(url);
+      if (fileName) {
+        files.add(fileName);
+      }
+    }
+    return files;
+  };
+  const removeLocalIconIfUnused = (iconUrl: string): void => {
+    const fileName = localIconFileName(iconUrl);
+    if (!fileName || referencedLocalIcons().has(fileName)) {
+      return;
+    }
+    localIcons.remove(fileName);
+  };
   const app = express();
   const webDistDir = env.webDistDir;
   const indexFile = path.join(webDistDir, 'index.html');
@@ -565,6 +589,17 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
 
+  app.post(
+    '/api/admin/icons/cleanup',
+    route((req, res) => {
+      const protect = Array.isArray(req.body?.protect)
+        ? req.body.protect.filter((value: unknown): value is string => typeof value === 'string').slice(0, 100)
+        : [];
+      const removed = localIcons.removeUnreferenced(referencedLocalIcons(protect));
+      res.json({ removed });
+    }),
+  );
+
   app.patch(
     '/api/settings/line-mode',
     route((req, res) => {
@@ -624,8 +659,10 @@ export function createApp(deps: AppDependencies): express.Express {
       if (input.groupId && !store.getGroup(input.groupId)) {
         throw new HttpError(400, '输入无效：分组不存在');
       }
+      const previousIconUrl = existing.iconUrl;
       const tag = store.updateTag(existing.id, input);
       status.handleConfigChanged();
+      removeLocalIconIfUnused(previousIconUrl);
       res.json(tag);
     }),
   );
@@ -633,10 +670,12 @@ export function createApp(deps: AppDependencies): express.Express {
   app.delete(
     '/api/admin/tabs/:id',
     route((req, res) => {
-      if (!store.deleteTag(routeParam(req, 'id'))) {
+      const existing = store.getTag(routeParam(req, 'id'));
+      if (!existing || !store.deleteTag(existing.id)) {
         throw new HttpError(404, '标签不存在');
       }
       status.handleConfigChanged();
+      removeLocalIconIfUnused(existing.iconUrl);
       res.status(204).end();
     }),
   );

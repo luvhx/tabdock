@@ -8,6 +8,7 @@ import type {
   IconSearchResponse,
   LineMode,
   LocalIconCandidatesResponse,
+  LocalIconCleanupResponse,
   LocalIconResponse,
   StatusResponse,
   Tag,
@@ -198,6 +199,13 @@ export const api = {
   async discardLocalIconCandidates(token: string): Promise<void> {
     await apiFetch<void>(`/api/admin/icons/candidates/${encodeURIComponent(token)}`, {
       method: 'DELETE',
+    });
+  },
+
+  async cleanupLocalIcons(protect: string[] = []): Promise<LocalIconCleanupResponse> {
+    return apiFetch<LocalIconCleanupResponse>('/api/admin/icons/cleanup', {
+      method: 'POST',
+      body: { protect },
     });
   },
 

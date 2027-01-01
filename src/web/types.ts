@@ -80,6 +80,10 @@ export interface LocalIconCandidatesResponse {
   candidates: LocalIconCandidate[];
 }
 
+export interface LocalIconCleanupResponse {
+  removed: string[];
+}
+
 export interface HostInfo {
   hostname: string;
   os: string;

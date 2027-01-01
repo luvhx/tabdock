@@ -2719,6 +2719,23 @@ body.is-sort-dragging {
   font-size: 11px;
 }
 
+.icon-library-local-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.icon-library-local-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .icon-library-chip {
   padding: 3px 8px;
   color: var(--muted);
