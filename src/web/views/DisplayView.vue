@@ -1,7 +1,7 @@
 <template>
   <div v-if="!bootstrap && !bootstrapError" class="page-loading page-loading--full">
     <Loader2 :size="30" class="spin" />
-    <span>正在打开 TabDock…</span>
+    <span>正在打开 TabQuay…</span>
   </div>
 
   <div v-else-if="bootstrapError && !bootstrap" class="page-error page-error--full">
@@ -178,13 +178,14 @@ const bootstrapError = ref('');
 const statusError = ref('');
 const actionError = ref('');
 const reloadSignals = reactive<Record<string, number>>({});
-const SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
+const SIDEBAR_STORAGE_KEY = 'tabquay.sidebar.v1';
+const LEGACY_SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
 const sidebarCollapsed = ref(readSidebarPreference());
 let statusTimer: number | undefined;
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
 const groups = computed(() => bootstrap.value?.groups ?? []);
-const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
+const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabQuay');
 const user = computed(() => bootstrap.value?.user ?? '');
 const lineMode = computed<LineMode>(
   () => status.value?.lineMode ?? bootstrap.value?.settings.lineMode ?? 'primary',
@@ -241,7 +242,16 @@ function errorMessage(error: unknown): string {
 
 function readSidebarPreference(): boolean {
   try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed';
+    let value = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (value === null) {
+      const legacyValue = window.localStorage.getItem(LEGACY_SIDEBAR_STORAGE_KEY);
+      if (legacyValue !== null) {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, legacyValue);
+        window.localStorage.removeItem(LEGACY_SIDEBAR_STORAGE_KEY);
+        value = legacyValue;
+      }
+    }
+    return value === 'collapsed';
   } catch {
     return false;
   }
@@ -399,7 +409,7 @@ function handleVisibilityChange(): void {
 watch(
   [() => bootstrap.value?.panelTitle, selectedTab],
   ([title, tag]) => {
-    const panelTitleValue = title ?? 'TabDock';
+    const panelTitleValue = title ?? 'TabQuay';
     document.title = tag ? `${tag.name} · ${panelTitleValue}` : `${panelTitleValue} · 总览`;
   },
   { immediate: true },

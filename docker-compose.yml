@@ -1,7 +1,7 @@
 services:
   panel:
     build: .
-    image: ghcr.io/luvhx/tabdock:${TABDOCK_TAG:-latest}
+    image: ghcr.io/luvhx/tabquay:${TABQUAY_TAG:-latest}
     restart: unless-stopped
     env_file:
       - .env

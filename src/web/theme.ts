@@ -21,8 +21,10 @@ export interface ThemePreferences {
   glass: boolean;
 }
 
-export const THEME_STORAGE_KEY = 'tabdock.theme.v1';
-const APPLIED_THEME_CACHE_KEY = 'tabdock.theme.applied.v1';
+export const THEME_STORAGE_KEY = 'tabquay.theme.v1';
+const APPLIED_THEME_CACHE_KEY = 'tabquay.theme.applied.v1';
+const LEGACY_THEME_STORAGE_KEY = 'tabdock.theme.v1';
+const LEGACY_APPLIED_THEME_CACHE_KEY = 'tabdock.theme.applied.v1';
 
 const mediaQuery =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -50,7 +52,12 @@ function loadPreferences(): void {
   }
 
   try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    let raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    let fromLegacy = false;
+    if (!raw) {
+      raw = window.localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+      fromLegacy = Boolean(raw);
+    }
     if (!raw) {
       return;
     }
@@ -65,8 +72,11 @@ function loadPreferences(): void {
       normalizeBackgroundUrl(typeof parsed.backgroundUrl === 'string' ? parsed.backgroundUrl : '') ??
       '';
     state.glass = typeof parsed.glass === 'boolean' ? parsed.glass : true;
-    if (migrated) {
+    if (migrated || fromLegacy) {
       persist();
+    }
+    if (fromLegacy) {
+      window.localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
     }
   } catch {
     // Ignore unavailable or malformed local preferences.
@@ -133,15 +143,16 @@ function applyTheme(): void {
   }
 
   try {
-    window.localStorage.setItem(
-      APPLIED_THEME_CACHE_KEY,
+      window.localStorage.setItem(
+        APPLIED_THEME_CACHE_KEY,
       JSON.stringify({
         theme,
         vars,
         customBackground: Boolean(state.backgroundUrl),
         glass: state.glass,
-      }),
-    );
+        }),
+      );
+      window.localStorage.removeItem(LEGACY_APPLIED_THEME_CACHE_KEY);
   } catch {
     // The cache is only an anti-flash optimization.
   }

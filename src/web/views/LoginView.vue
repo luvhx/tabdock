@@ -11,10 +11,10 @@
         <div class="brand-mark brand-mark--large" aria-hidden="true">
           <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
         </div>
-        <span>TabDock</span>
+        <span>TabQuay</span>
       </div>
 
-      <h1>登录到 TabDock</h1>
+      <h1>登录到 TabQuay</h1>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
@@ -105,7 +105,7 @@ async function submit(): Promise<void> {
 }
 
 onMounted(() => {
-  document.title = '登录 · TabDock';
+  document.title = '登录 · TabQuay';
   void api
     .getPublicBackground()
     .then((response) => syncPublicBackground(response.backgroundUrl))

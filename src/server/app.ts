@@ -157,7 +157,7 @@ export function createApp(deps: AppDependencies): express.Express {
 
   app.use(
     cookieSession({
-      name: 'tabdock.sid',
+      name: 'tabquay.sid',
       keys: [sessionKey],
       maxAge: 7 * 24 * 60 * 60 * 1000,
       httpOnly: true,

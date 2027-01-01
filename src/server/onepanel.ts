@@ -114,7 +114,7 @@ export class OnePanelClient {
           Accept: 'application/json',
           '1Panel-Timestamp': timestamp,
           '1Panel-Token': token,
-          'User-Agent': 'tabdock/1.0',
+          'User-Agent': 'tabquay/2.0',
         },
         signal: AbortSignal.timeout(this.options.timeoutMs),
       });

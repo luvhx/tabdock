@@ -37,7 +37,7 @@ function main(): void {
 
   const server = app.listen(env.port, env.host, () => {
     const host = env.host === '0.0.0.0' || env.host === '::' ? 'localhost' : env.host;
-    console.log(`[startup] TabDock 已启动：http://${host}:${env.port}`);
+    console.log(`[startup] TabQuay 已启动：http://${host}:${env.port}`);
     console.log(`[startup] 配置数据文件：${env.configFile}`);
     status.start();
   });

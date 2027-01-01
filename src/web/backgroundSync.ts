@@ -1,11 +1,22 @@
 import { api } from './api';
 import { normalizeBackgroundUrl, setCustomBackground, useTheme } from './theme';
 
-const BACKGROUND_SYNC_KEY = 'tabdock.background.v1';
+const BACKGROUND_SYNC_KEY = 'tabquay.background.v1';
+const LEGACY_BACKGROUND_SYNC_KEY = 'tabdock.background.v1';
 
 function isSynced(): boolean {
   try {
-    return window.localStorage.getItem(BACKGROUND_SYNC_KEY) === '1';
+    const value = window.localStorage.getItem(BACKGROUND_SYNC_KEY);
+    if (value !== null) {
+      return value === '1';
+    }
+    const legacyValue = window.localStorage.getItem(LEGACY_BACKGROUND_SYNC_KEY);
+    if (legacyValue !== null) {
+      window.localStorage.setItem(BACKGROUND_SYNC_KEY, legacyValue);
+      window.localStorage.removeItem(LEGACY_BACKGROUND_SYNC_KEY);
+      return legacyValue === '1';
+    }
+    return false;
   } catch {
     return false;
   }
@@ -14,6 +25,7 @@ function isSynced(): boolean {
 export function markBackgroundSynced(): void {
   try {
     window.localStorage.setItem(BACKGROUND_SYNC_KEY, '1');
+    window.localStorage.removeItem(LEGACY_BACKGROUND_SYNC_KEY);
   } catch {
     // Local storage is only used for migration and anti-flash behavior.
   }

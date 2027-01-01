@@ -1,16 +1,16 @@
 {
-  "name": "tabdock",
-  "version": "1.1.3",
+  "name": "tabquay",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Self-hosted tab navigation panel with 1Panel integration",
+  "description": "TabQuay - self-hosted tab navigation panel with 1Panel integration",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/luvhx/tabdock.git"
+    "url": "git+https://github.com/luvhx/tabquay.git"
   },
-  "homepage": "https://github.com/luvhx/tabdock#readme",
+  "homepage": "https://github.com/luvhx/tabquay#readme",
   "bugs": {
-    "url": "https://github.com/luvhx/tabdock/issues"
+    "url": "https://github.com/luvhx/tabquay/issues"
   },
   "engines": {
     "node": ">=22"

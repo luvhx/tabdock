@@ -119,7 +119,7 @@ export async function probeHttpUrl(url: string): Promise<ProbeSummary> {
       redirect: 'follow',
       headers: {
         Accept: 'text/html,application/json;q=0.9,*/*;q=0.8',
-        'User-Agent': 'tabdock/1.0',
+        'User-Agent': 'tabquay/2.0',
       },
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });

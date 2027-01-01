@@ -1,6 +1,8 @@
-# TabDock
+<p align="center"><img src="public/logo.svg" width="112" alt="TabQuay logo"></p>
 
-[![Build and publish multi-arch image](https://github.com/luvhx/tabdock/actions/workflows/container.yml/badge.svg)](https://github.com/luvhx/tabdock/actions/workflows/container.yml)
+# TabQuay
+
+[![Build and publish multi-arch image](https://github.com/luvhx/tabquay/actions/workflows/container.yml/badge.svg)](https://github.com/luvhx/tabquay/actions/workflows/container.yml)
 
 一个自托管的标签导航面板，主要特性：
 
@@ -16,7 +18,7 @@
 
 预构建镜像发布在 GitHub Container Registry：
 
-- 镜像：`ghcr.io/luvhx/tabdock:latest`
+- 镜像：`ghcr.io/luvhx/tabquay:latest`
 - 架构：`linux/amd64`、`linux/arm64`
 - 版本标签在推送 `v*` Git tag 时自动生成，同时更新 `latest`
 
@@ -83,7 +85,7 @@ docker compose up -d --build
 docker compose logs -f panel
 ```
 
-可以通过 `.env` 中的 `TABDOCK_TAG` 固定版本，例如 `TABDOCK_TAG=1.1.3`。
+可以通过 `.env` 中的 `TABQUAY_TAG` 固定版本，例如 `TABQUAY_TAG=2.0.0`。
 
 默认情况下，面板只绑定宿主机的 `127.0.0.1:8090`。如果 1Panel 网站的 OpenResty/Nginx 反向代理在同一台宿主机上，这已经足够。首次验证可以在服务器上执行：
 
@@ -175,7 +177,7 @@ server {
 - 主题色会应用到按钮、高亮边框、侧边栏选中态、状态来源徽标和页面光晕；
 - 背景图片支持填写 `http://` 或 `https://` 图片 URL，浏览器会直接加载并固定在视口上铺满，不随列表滚动，同时叠加适配当前明暗模式的遮罩；
 - 背景图片 URL 保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题”中修改或清除，登录页也会显示已配置的背景；
-- 背景图片由访问端浏览器请求，不经过 TabDock 后端代理；请确保访问端能直接访问该地址，HTTPS 页面建议使用 HTTPS 图片地址；
+- 背景图片由访问端浏览器请求，不经过 TabQuay 后端代理；请确保访问端能直接访问该地址，HTTPS 页面建议使用 HTTPS 图片地址；
 - “恢复默认”会恢复外观模式和主题色，并重新开启毛玻璃；背景图片使用背景区域中的“清除”按钮单独清除；
 - 外观模式、主题色和毛玻璃设置保存在当前浏览器，不会写入 `data/config.json`，也不会同步到其他设备；
 - 切换主题不会影响 iframe 内网站自身的配色；

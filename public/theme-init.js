@@ -5,8 +5,11 @@
     var vars = {};
     var customBackground = false;
     var glass = true;
-    var cachedRaw = localStorage.getItem('tabdock.theme.applied.v1');
-    var preferenceRaw = localStorage.getItem('tabdock.theme.v1');
+    var cachedRaw =
+      localStorage.getItem('tabquay.theme.applied.v1') ||
+      localStorage.getItem('tabdock.theme.applied.v1');
+    var preferenceRaw =
+      localStorage.getItem('tabquay.theme.v1') || localStorage.getItem('tabdock.theme.v1');
 
     if (cachedRaw) {
       var cached = JSON.parse(cachedRaw);

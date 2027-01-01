@@ -519,7 +519,7 @@ const {
   onReorder: (ids) => reorderGroupIds(ids),
 });
 
-const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabDock');
+const panelTitle = computed(() => bootstrap.value?.panelTitle ?? 'TabQuay');
 const user = computed(() => bootstrap.value?.user ?? '');
 const userInitial = computed(() => initialForName(user.value));
 const lineModeLabel = computed(() => {

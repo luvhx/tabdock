@@ -52,6 +52,11 @@ function numberEnv(name: string, fallback: number, minimum = 0): number {
   return Math.floor(parsed);
 }
 
+function normalizePanelTitle(value: string | undefined): string {
+  const normalized = (value ?? '').replace(/TabDock/gi, 'TabQuay').trim().slice(0, 80);
+  return normalized || 'TabQuay';
+}
+
 export function loadEnv(): AppEnv {
   const nodeEnv = process.env.NODE_ENV ?? 'development';
   const port = numberEnv('PORT', 8090, 1);
@@ -89,7 +94,7 @@ export function loadEnv(): AppEnv {
     dataDir,
     configFile: path.join(dataDir, 'config.json'),
     webDistDir: path.resolve(process.env.WEB_DIST_DIR ?? path.join(process.cwd(), 'dist', 'web')),
-    panelTitle: (process.env.PANEL_TITLE ?? 'TabDock').trim().slice(0, 80) || 'TabDock',
+    panelTitle: normalizePanelTitle(process.env.PANEL_TITLE),
     username,
     password,
     sessionSecret,
