@@ -47,9 +47,14 @@
             class="side-item side-tag"
             :class="{ active: activeTabId === tag.id }"
             :aria-current="activeTabId === tag.id ? 'page' : undefined"
+            :aria-haspopup="'menu'"
             :title="group.id && group.title ? `${group.title} / ${tag.name}` : tag.name"
             :aria-label="group.id && group.title ? `${group.title}：${tag.name}` : tag.name"
-            @click="$emit('select', tag.id)"
+            @click="selectTag(tag)"
+            @contextmenu="onTagContextMenu($event, tag)"
+            @pointerdown="onTagPointerDown($event, tag)"
+            @keydown="onTagKeydown($event, tag)"
+            @dragstart.prevent
           >
             <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
             <span class="side-tag-name">{{ tag.name }}</span>
@@ -81,17 +86,56 @@
         </button>
       </div>
     </div>
+
+    <TagContextMenu
+      :open="Boolean(tagMenu)"
+      :x="tagMenu?.x ?? 0"
+      :y="tagMenu?.y ?? 0"
+      :title="tagMenu?.tag.name ?? ''"
+      :items="menuItems"
+      @close="closeMenu"
+      @select="handleMenuSelect"
+    />
   </aside>
+
+  <Teleport to="body">
+    <div
+      v-if="dragPreview"
+      class="tag-drag-preview"
+      :style="{ transform: `translate(${dragPreview.x + 14}px, ${dragPreview.y + 14}px)` }"
+      aria-hidden="true"
+    >
+      <TagIcon :src="dragPreview.tag.iconUrl" :name="dragPreview.tag.name" :size="36" />
+      <span class="tag-drag-preview-copy">
+        <strong>{{ dragPreview.tag.name }}</strong>
+        <small>松开以悬浮打开</small>
+      </span>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { LayoutDashboard, LogOut, Plus, Settings, UserRound, X } from '@lucide/vue';
-import type { Group, Tag, TagStatus } from '../types';
+import {
+  ArrowUpRight,
+  Copy,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Pencil,
+  PictureInPicture2,
+  Plus,
+  Settings,
+  UserRound,
+  X,
+} from '@lucide/vue';
+import type { ContextMenuItem, Group, Tag, TagMenuAction, TagStatus } from '../types';
+import { useTagMenu } from '../useTagMenu';
 import { groupTags } from '../utils';
 import BrandLogo from './BrandLogo.vue';
 import StatusDot from './StatusDot.vue';
+import TagContextMenu from './TagContextMenu.vue';
 import TagIcon from './TagIcon.vue';
 
 const props = withDefaults(
@@ -112,10 +156,157 @@ const emit = defineEmits<{
   (event: 'select', id: string | null): void;
   (event: 'close'): void;
   (event: 'logout'): void;
+  (event: 'menu-action', action: TagMenuAction, tag: Tag): void;
+  (event: 'float', payload: { tagId: string; x: number; y: number }): void;
 }>();
 
 const tagGroups = computed(() => groupTags(props.tabs, props.groups));
 
-// Keep emit referenced for template-only consumers and type checking.
-void emit;
+const menuItems: ContextMenuItem[] = [
+  { id: 'open', label: '打开', icon: ArrowUpRight },
+  { id: 'float', label: '悬浮打开', icon: PictureInPicture2 },
+  { id: 'new-window', label: '在新窗口打开', icon: ExternalLink },
+  { id: 'copy-link', label: '复制链接', icon: Copy },
+  { id: 'edit', label: '编辑标签', icon: Pencil, separatorBefore: true },
+];
+
+const {
+  menu: tagMenu,
+  closeMenu,
+  onContextMenu: onTagContextMenu,
+  onPointerDown: onMenuPointerDown,
+  onKeydown: onTagKeydown,
+  consumeClick: consumeMenuClick,
+} = useTagMenu();
+
+interface DragState {
+  tag: Tag;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  source: HTMLElement;
+  started: boolean;
+}
+
+let dragState: DragState | null = null;
+const dragPreview = ref<{ tag: Tag; x: number; y: number } | null>(null);
+let suppressDragClickUntil = 0;
+
+function consumeDragClick(): boolean {
+  return Date.now() < suppressDragClickUntil;
+}
+
+function selectTag(tag: Tag): void {
+  if (consumeMenuClick() || consumeDragClick()) {
+    return;
+  }
+  emit('select', tag.id);
+}
+
+function handleMenuSelect(action: TagMenuAction): void {
+  const selectedTag = tagMenu.value?.tag;
+  closeMenu();
+  if (selectedTag) {
+    emit('menu-action', action, selectedTag);
+  }
+}
+
+function removeDragListeners(): void {
+  window.removeEventListener('pointermove', handleDragMove);
+  window.removeEventListener('pointerup', handleDragEnd);
+  window.removeEventListener('pointercancel', handleDragCancel);
+  window.removeEventListener('keydown', handleDragKeydown);
+}
+
+function cleanupDrag(): void {
+  if (dragState) {
+    try {
+      if (dragState.source.hasPointerCapture(dragState.pointerId)) {
+        dragState.source.releasePointerCapture(dragState.pointerId);
+      }
+    } catch {
+      // Ignore pointer capture cleanup failures.
+    }
+  }
+  removeDragListeners();
+  dragState = null;
+  dragPreview.value = null;
+  document.body.classList.remove('is-tag-dragging');
+}
+
+function handleDragMove(event: PointerEvent): void {
+  if (!dragState || event.pointerId !== dragState.pointerId) {
+    return;
+  }
+  if (!dragState.started && Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY) >= 6) {
+    dragState.started = true;
+    try {
+      dragState.source.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is best-effort; window listeners still track the drag.
+    }
+    closeMenu();
+    document.body.classList.add('is-tag-dragging');
+  }
+  if (!dragState.started) {
+    return;
+  }
+  event.preventDefault();
+  dragPreview.value = {
+    tag: dragState.tag,
+    x: event.clientX,
+    y: event.clientY,
+  };
+}
+
+function handleDragEnd(event: PointerEvent): void {
+  if (!dragState || event.pointerId !== dragState.pointerId) {
+    return;
+  }
+  const state = dragState;
+  cleanupDrag();
+  if (state.started) {
+    suppressDragClickUntil = Date.now() + 700;
+    emit('float', { tagId: state.tag.id, x: event.clientX, y: event.clientY });
+  }
+}
+
+function handleDragCancel(event: PointerEvent): void {
+  if (!dragState || event.pointerId !== dragState.pointerId) {
+    return;
+  }
+  if (dragState.started) {
+    suppressDragClickUntil = Date.now() + 700;
+  }
+  cleanupDrag();
+}
+
+function handleDragKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && dragState?.started) {
+    suppressDragClickUntil = Date.now() + 700;
+    cleanupDrag();
+  }
+}
+
+function onTagPointerDown(event: PointerEvent, tag: Tag): void {
+  onMenuPointerDown(event, tag);
+  if (event.pointerType !== 'mouse' || event.button !== 0 || event.isPrimary === false) {
+    return;
+  }
+  cleanupDrag();
+  dragState = {
+    tag,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    source: event.currentTarget as HTMLElement,
+    started: false,
+  };
+  window.addEventListener('pointermove', handleDragMove);
+  window.addEventListener('pointerup', handleDragEnd);
+  window.addEventListener('pointercancel', handleDragCancel);
+  window.addEventListener('keydown', handleDragKeydown);
+}
+
+onBeforeUnmount(cleanupDrag);
 </script>

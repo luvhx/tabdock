@@ -30,6 +30,8 @@
       :mobile-open="mobileOpen"
       :collapsed="sidebarCollapsed"
       @select="selectTab"
+      @menu-action="handleSidebarMenuAction"
+      @float="handleSidebarFloat"
       @close="mobileOpen = false"
       @logout="logout"
     />
@@ -155,10 +157,27 @@
       </main>
     </div>
   </div>
+
+  <Teleport v-if="bootstrap" to="body">
+    <FloatingTagWindow
+      v-for="item in floatingWindowViews"
+      :key="item.window.id"
+      :tag="item.tag"
+      :line-mode="lineMode"
+      :initial-x="item.window.x"
+      :initial-y="item.window.y"
+      :initial-width="item.window.width"
+      :initial-height="item.window.height"
+      :z-index="item.window.z"
+      @focus="focusFloatingWindow(item.window.id)"
+      @close="closeFloatingWindow(item.window.id)"
+    />
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import {
   AlertTriangle,
   ExternalLink,
@@ -171,7 +190,8 @@ import {
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
 import { useBranding } from '../branding';
-import { currentTagUrl } from '../utils';
+import { showToast } from '../toast';
+import { copyToClipboard, currentTagUrl } from '../utils';
 import type {
   BootstrapResponse,
   ContainerSourceSnapshot,
@@ -179,6 +199,7 @@ import type {
   StatusResponse,
   SystemSnapshot,
   Tag,
+  TagMenuAction,
   TagStatus,
 } from '../types';
 import LineSwitch from '../components/LineSwitch.vue';
@@ -186,6 +207,7 @@ import OverviewDashboard from '../components/OverviewDashboard.vue';
 import Sidebar from '../components/Sidebar.vue';
 import StatusDot from '../components/StatusDot.vue';
 import TagFrame from '../components/TagFrame.vue';
+import FloatingTagWindow from '../components/FloatingTagWindow.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
@@ -199,6 +221,21 @@ const bootstrapError = ref('');
 const statusError = ref('');
 const actionError = ref('');
 const reloadSignals = reactive<Record<string, number>>({});
+interface FloatingWindowState {
+  id: string;
+  tagId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z: number;
+}
+
+const floatingWindows = ref<FloatingWindowState[]>([]);
+const MAX_FLOATING_WINDOWS = 8;
+const FLOATING_Z_BASE = 80;
+let floatingWindowSequence = 0;
+let nextFloatingZIndex = FLOATING_Z_BASE;
 const SIDEBAR_STORAGE_KEY = 'tabquay.sidebar.v1';
 const LEGACY_SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'tabquay.sidebar.width.v1';
@@ -214,6 +251,7 @@ let resizeStartX = 0;
 let resizeStartWidth = DEFAULT_SIDEBAR_WIDTH;
 let statusTimer: number | undefined;
 const { branding, setBranding } = useBranding();
+const router = useRouter();
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
 const groups = computed(() => bootstrap.value?.groups ?? []);
@@ -233,6 +271,15 @@ const loadedTags = computed<Tag[]>(() =>
   loadedIds.value
     .map((id) => tabs.value.find((tag) => tag.id === id))
     .filter((tag): tag is Tag => Boolean(tag)),
+);
+
+const floatingWindowViews = computed(() =>
+  floatingWindows.value
+    .map((windowState) => ({
+      window: windowState,
+      tag: tabs.value.find((tag) => tag.id === windowState.tagId),
+    }))
+    .filter((item): item is { window: FloatingWindowState; tag: Tag } => Boolean(item.tag)),
 );
 
 const statusMap = computed<Record<string, TagStatus>>(() =>
@@ -401,6 +448,23 @@ function parseTabFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get('tab');
 }
 
+function parseFloatFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get('float');
+}
+
+function removeFloatFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('float')) {
+    return;
+  }
+  url.searchParams.delete('float');
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+}
+
 function syncSelectionFromUrl(): void {
   const requestedId = parseTabFromUrl();
   if (requestedId && tabs.value.some((tag) => tag.id === requestedId)) {
@@ -448,6 +512,98 @@ function selectTab(id: string | null): void {
   mobileOpen.value = false;
 }
 
+function clampFloatingCoordinate(value: number, max: number): number {
+  return Math.min(Math.max(8, value), Math.max(8, max));
+}
+
+function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number }): void {
+  const tag = tabs.value.find((item) => item.id === tagId);
+  if (!tag) {
+    return;
+  }
+  const existing = floatingWindows.value.find((windowState) => windowState.tagId === tagId);
+  if (existing) {
+    focusFloatingWindow(existing.id);
+    return;
+  }
+  if (floatingWindows.value.length >= MAX_FLOATING_WINDOWS) {
+    showToast(`最多同时打开 ${MAX_FLOATING_WINDOWS} 个悬浮窗口`, 'error');
+    return;
+  }
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const width = Math.min(560, viewportWidth - 16);
+  const height = Math.min(400, viewportHeight - 16);
+  let x = dropPoint ? dropPoint.x - width / 2 : (viewportWidth - width) / 2;
+  let y = dropPoint ? dropPoint.y - 36 : Math.max(24, (viewportHeight - height) / 2 - 20);
+  const cascade = floatingWindows.value.length * 18;
+  x += cascade;
+  y += cascade;
+  const state: FloatingWindowState = {
+    id: `floating-${++floatingWindowSequence}`,
+    tagId,
+    x: clampFloatingCoordinate(x, viewportWidth - width),
+    y: clampFloatingCoordinate(y, viewportHeight - height),
+    width,
+    height,
+    z: ++nextFloatingZIndex,
+  };
+  floatingWindows.value = [...floatingWindows.value, state];
+}
+
+function focusFloatingWindow(id: string): void {
+  const target = floatingWindows.value.find((windowState) => windowState.id === id);
+  if (!target) {
+    return;
+  }
+  target.z = ++nextFloatingZIndex;
+  if (nextFloatingZIndex >= FLOATING_Z_BASE + 12) {
+    const ordered = [...floatingWindows.value].sort((left, right) => left.z - right.z);
+    ordered.forEach((windowState, index) => {
+      windowState.z = FLOATING_Z_BASE + index;
+    });
+    nextFloatingZIndex = FLOATING_Z_BASE + ordered.length;
+  }
+}
+
+function closeFloatingWindow(id: string): void {
+  floatingWindows.value = floatingWindows.value.filter((windowState) => windowState.id !== id);
+}
+
+function openExternalTag(tag: Tag): void {
+  window.open(currentTagUrl(tag, lineMode.value), '_blank', 'noopener,noreferrer');
+}
+
+async function copyTagLink(tag: Tag): Promise<void> {
+  const copied = await copyToClipboard(currentTagUrl(tag, lineMode.value));
+  showToast(copied ? '已复制标签链接' : '复制链接失败', copied ? 'success' : 'error');
+}
+
+function handleSidebarMenuAction(action: TagMenuAction, tag: Tag): void {
+  if (action === 'open') {
+    selectTab(tag.id);
+  } else if (action === 'float') {
+    mobileOpen.value = false;
+    openFloatingWindow(tag.id);
+  } else if (action === 'new-window') {
+    openExternalTag(tag);
+  } else if (action === 'copy-link') {
+    void copyTagLink(tag);
+  } else if (action === 'edit') {
+    mobileOpen.value = false;
+    void router.push({ path: '/admin', query: { edit: tag.id } });
+  }
+}
+
+function handleSidebarFloat(payload: { tagId: string; x: number; y: number }): void {
+  const main = document.querySelector<HTMLElement>('.display-main');
+  const rect = main?.getBoundingClientRect();
+  if (!rect || payload.x < rect.left || payload.x > rect.right || payload.y < rect.top || payload.y > rect.bottom) {
+    return;
+  }
+  openFloatingWindow(payload.tagId, { x: payload.x, y: payload.y });
+}
+
 async function refreshStatus(): Promise<void> {
   if (statusRefreshing.value) {
     return;
@@ -484,6 +640,13 @@ async function initialize(): Promise<void> {
     void syncServerBackground(response.settings.backgroundUrl);
     document.title = `${response.panelTitle} · 总览`;
     syncSelectionFromUrl();
+    const floatId = parseFloatFromUrl();
+    if (floatId) {
+      if (response.tabs.some((tag) => tag.id === floatId)) {
+        openFloatingWindow(floatId);
+      }
+      removeFloatFromUrl();
+    }
     await refreshStatus();
     startPolling();
   } catch (caught) {

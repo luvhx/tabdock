@@ -74,6 +74,31 @@ export function currentTagUrl(tag: Pick<Tag, 'urlPrimary' | 'urlBackup'>, lineMo
   return tag.urlPrimary;
 }
 
+export async function copyToClipboard(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea-based fallback.
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    textarea.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 export function urlHost(value: string): string {
   try {
     return new URL(value).host;

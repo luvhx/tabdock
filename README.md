@@ -6,31 +6,13 @@
 
 TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧 iframe 展示，把 NAS、家庭影院、Web 工具和其他内网服务集中到一个入口；同时可以通过 1Panel 状态接口展示宿主机指标、容器状态，并为每个标签配置主备线路和状态来源。
 
-## 效果图
+## 界面预览
 
-| 登录页 | 总览 |
+![总览](docs/screenshots/overview.png)
+
+| 标签右键菜单 | 悬浮窗口（可同时打开多个） |
 | --- | --- |
-| ![登录页](docs/screenshots/login.png) | ![总览](docs/screenshots/overview.png) |
-
-| 外观与主题 / 站点标识 | 在线图标库 |
-| --- | --- |
-| ![外观与主题](docs/screenshots/theme.png) | ![在线图标库](docs/screenshots/icon-library.png) |
-
-| 标签管理 |
-| --- |
-| ![标签管理](docs/screenshots/tags.png) |
-
-| 本地图标上传 / 从标签 URL 获取 | 本地图标库 |
-| --- | --- |
-| ![本地图标](docs/screenshots/local-icons.png) | ![本地图标库](docs/screenshots/local-icon-library.png) |
-
-| 多个图标时选择 |
-| --- |
-| ![多个图标候选选择](docs/screenshots/icon-candidates.png) |
-
-| 禁止嵌入时的提示 |
-| --- |
-| ![禁止嵌入提示](docs/screenshots/frame-blocked.png) |
+| ![标签右键菜单](docs/screenshots/context-menu.png) | ![悬浮窗口](docs/screenshots/floating-windows.png) |
 
 ## 主要特性
 
@@ -40,6 +22,7 @@ TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧
 - 标签支持上传本地图标或从标签 URL 获取图标，图标文件保存在服务端并持久化；
 - 浏览器前进/后退会切换已访问过的标签页，而不是直接离开面板；
 - 检测到目标页面禁止 iframe 嵌入时，会显示明确提示，并提供新窗口打开和重新检测；
+- 标签支持右键菜单和触屏长按菜单；桌面端可拖动标签创建多个可拖动的悬浮窗口；
 - 全局“主线路 / 备用线路”切换，所有标签、iframe 和 HTTP 探测同时跟随；
 - 总览页展示同机 1Panel 的宿主机状态、容器状态、标签快捷方式和服务状态；
 - 支持自定义 Logo URL、全局面板名称、全局背景图片、主题色、明暗模式、毛玻璃和可调节宽度的侧边栏；
@@ -71,29 +54,133 @@ TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧
 - 标签 iframe 仍由浏览器直接加载目标地址：外网访问时，目标地址必须外网可达；
 - 1Panel 只用于状态读取，面板后端不做通用反向代理。
 
-## 快速开始
+## 部署方式
 
-### 1. 获取项目
+先准备 `.env` 文件：
 
 ```bash
-git clone https://github.com/luvhx/tabquay.git
-cd tabquay
-cp .env.example .env
+curl -fsSL https://raw.githubusercontent.com/luvhx/tabquay/main/.env.example -o .env
 ```
 
-需要 Docker 和 Docker Compose。
+如果已经克隆了仓库，也可以直接复制：
 
-### 2. 配置环境变量
+```bash
+cp .env.example .env
+```
 
 编辑 `.env`，至少设置：
 
 - `PANEL_PASSWORD`：面板登录密码；
 - `SESSION_SECRET`：用 `openssl rand -hex 32` 生成；
-- `ONEPANEL_BASE_URL`：面板后端访问 1Panel 的内网地址，例如 `http://host.docker.internal:10086`；
-- `ONEPANEL_API_KEY`：1Panel API Key；不需要 1Panel 状态时可以留空；
+- `ONEPANEL_BASE_URL`：面板后端访问 1Panel 的内网地址，例如 `http://host.docker.internal:10086`；不需要 1Panel 状态时留空；
+- `ONEPANEL_API_KEY`：1Panel API Key；不需要 1Panel 状态时留空；
 - `TRUST_PROXY`：反向代理在最前面时保持 `1`。
 
 `.env` 已在 `.gitignore` 中，不要把真实密码和 API Key 提交到仓库。
+
+### 方式一：Docker Compose（预构建镜像，推荐）
+
+在存放 `.env` 的目录创建 `docker-compose.yml`：
+
+```yaml
+services:
+  panel:
+    image: ghcr.io/luvhx/tabquay:${TABQUAY_TAG:-latest}
+    container_name: tabquay
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${PANEL_BIND_IP:-127.0.0.1}:${PANEL_PORT:-8090}:8090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - panel-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8090"
+
+volumes:
+  panel-data:
+```
+
+启动：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+默认只监听宿主机 `127.0.0.1:8090`。首次验证：
+
+```bash
+curl -I http://127.0.0.1:8090/login
+```
+
+固定版本可在 `.env` 中设置：
+
+```env
+TABQUAY_TAG=2.10.0
+```
+
+如果从仓库自带的 Compose 迁移，保留原来的项目目录或继续使用同一个数据卷名称，避免 `/app/data` 配置和本地图标丢失。
+
+### 方式二：Docker Run
+
+```bash
+docker run -d --name tabquay \
+  --restart unless-stopped \
+  --env-file .env \
+  -p 127.0.0.1:8090:8090 \
+  --add-host host.docker.internal:host-gateway \
+  --security-opt no-new-privileges:true \
+  -v panel-data:/app/data \
+  ghcr.io/luvhx/tabquay:latest
+```
+
+- 固定版本时把 `latest` 改为 `2.10.0` 或具体镜像 digest；
+- 端口映射的左侧是宿主机端口，右侧是容器端口；
+- Linux 上使用 `--add-host` 让容器内的 `host.docker.internal` 指向宿主机；Windows/macOS Docker Desktop 可以直接使用该主机名；
+- 如果 `.env` 中修改了 `PANEL_PORT`，同步修改 `-p` 左侧端口；
+- 数据卷 `panel-data` 保存配置和本地图标，更新镜像时不会丢失。
+
+### 方式三：Docker Compose 本地构建
+
+```bash
+git clone https://github.com/luvhx/tabquay.git
+cd tabquay
+cp .env.example .env
+# 编辑 .env
+docker compose up -d --build
+docker compose logs -f panel
+```
+
+仓库自带的 `docker-compose.yml` 使用 `build: .` 本地构建，适合修改源码或想自行编译镜像的情况。需要 Docker 和 Docker Compose。
+
+### 方式四：Node.js 直接运行
+
+要求 Node.js 22+：
+
+```bash
+git clone https://github.com/luvhx/tabquay.git
+cd tabquay
+cp .env.example .env
+# 编辑 .env
+npm ci
+npm run build
+set -a
+. ./.env
+set +a
+NODE_ENV=production HOST=0.0.0.0 PORT=8090 npm start
+```
+
+- 直接运行 Node 时，应用不会自动读取 `.env`，需要像上面一样导入环境变量，或由 systemd、supervisor 注入；
+- `DATA_DIR` 默认是项目下的 `data/`，可通过环境变量指定；
+- 生产环境建议使用 systemd 或其他进程管理器托管 `npm start`。
+
+### 环境变量
 
 常用变量：
 
@@ -115,35 +202,7 @@ cp .env.example .env
 | `HTTP_POLL_MS` | `30000` | HTTP 探测轮询间隔 |
 | `NODE_EXTRA_CA_CERTS` | 无 | 1Panel 使用自签 HTTPS 时挂载 CA 的路径 |
 
-### 3. 启动
-
-使用预构建镜像：
-
-```bash
-docker compose pull
-docker compose up -d
-```
-
-或者在本机构建（修改源码后推荐）：
-
-```bash
-docker compose up -d --build
-docker compose logs -f panel
-```
-
-固定镜像版本：
-
-```env
-TABQUAY_TAG=2.9.0
-```
-
-默认只监听宿主机 `127.0.0.1:8090`。首次验证：
-
-```bash
-curl -I http://127.0.0.1:8090/login
-```
-
-### 4. 配置 HTTPS 反向代理
+### HTTPS 反向代理
 
 面板本身不终止 TLS，外网访问请使用 1Panel 的网站反向代理或 Nginx/Caddy：
 
@@ -223,6 +282,16 @@ server {
 - 标签在管理页按分组折叠展示，默认全部折叠；展开后可以拖拽排序，也可以聚焦拖拽手柄后用上下方向键移动；
 - 删除分组后，该分组下的标签变为未分组；
 - 旧版配置中按标签保存的分组名会在启动时迁移为独立分组，并保留分组顺序和标签归属。
+
+### 标签菜单、拖动与悬浮窗口
+
+- 桌面端在标签上点击右键打开标签菜单；触屏端长按约 0.5 秒打开同一菜单，移动超过一定距离或滚动会取消长按；
+- 菜单包含打开、悬浮打开、在新窗口打开、复制链接、编辑标签；管理页标签额外提供删除标签；
+- 桌面端按住侧栏标签拖动，拖动时只显示标签卡片，不加载实时页面预览；拖到主内容区域松手后创建悬浮窗口；
+- 触屏端不支持直接拖动，使用长按菜单中的“悬浮打开”；
+- 可同时打开多个悬浮窗口，最多 8 个；同一标签再次打开会聚焦已有窗口；
+- 悬浮窗口支持拖动、调整大小、刷新、在新窗口打开和关闭，内部页面同样会执行嵌入检测；
+- 悬浮窗口只在当前页面会话中存在，刷新或离开展示页后关闭；管理页的右键菜单同样支持打开、悬浮打开、复制链接、编辑和删除。
 
 ### 页面嵌入检测
 

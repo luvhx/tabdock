@@ -235,11 +235,17 @@
                   v-for="(tag, tagIndex) in section.tags"
                   :key="tag.id"
                   class="admin-row"
+                  aria-haspopup="menu"
+                  tabindex="0"
                   :class="{
                     'is-dragging': draggingTagId === tag.id,
                     'is-drop-target': overTagId === tag.id && draggingTagId !== tag.id,
                   }"
                   :data-tag-sort-id="tag.id"
+                  @contextmenu="onAdminTagContextMenu($event, tag)"
+                  @pointerdown="onAdminTagPointerDown($event, tag)"
+                  @keydown="onAdminTagKeydown($event, tag)"
+                  @dragstart.prevent
                 >
                   <div class="admin-order">
                     <button
@@ -334,21 +340,35 @@
       @close="closeModal"
       @save="saveTag"
     />
+
+    <TagContextMenu
+      :open="Boolean(adminTagMenu)"
+      :x="adminTagMenu?.x ?? 0"
+      :y="adminTagMenu?.y ?? 0"
+      :title="adminTagMenu?.tag.name ?? ''"
+      :items="adminMenuItems"
+      @close="closeAdminTagMenu"
+      @select="handleAdminTagMenuSelect"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   AlertTriangle,
+  ArrowUpRight,
   ArrowLeft,
   Check,
   ChevronRight,
+  Copy,
+  ExternalLink,
   GripVertical,
   Loader2,
   LogOut,
   Pencil,
+  PictureInPicture2,
   Plus,
   RefreshCw,
   Trash2,
@@ -358,17 +378,23 @@ import {
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
 import { useBranding } from '../branding';
+import { showToast } from '../toast';
 import type {
   BootstrapResponse,
+  ContextMenuItem,
   ContainerOptionsResponse,
   Group,
+  LineMode,
   StatusMode,
   StatusResponse,
   Tag,
+  TagMenuAction,
   TagInput,
 } from '../types';
-import { formatTimestamp } from '../utils';
+import { copyToClipboard, currentTagUrl, formatTimestamp } from '../utils';
+import { useTagMenu } from '../useTagMenu';
 import BrandLogo from '../components/BrandLogo.vue';
+import TagContextMenu from '../components/TagContextMenu.vue';
 import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
@@ -383,6 +409,8 @@ interface AdminSection {
 
 const UNGROUPED_SECTION_KEY = '__ungrouped__';
 
+const route = useRoute();
+const router = useRouter();
 const bootstrap = ref<BootstrapResponse | null>(null);
 const status = ref<StatusResponse | null>(null);
 const loading = ref(true);
@@ -434,6 +462,63 @@ const adminSections = computed<AdminSection[]>(() => {
   }
   return sections;
 });
+
+const adminMenuItems: ContextMenuItem[] = [
+  { id: 'open', label: '打开', icon: ArrowUpRight },
+  { id: 'float', label: '悬浮打开', icon: PictureInPicture2 },
+  { id: 'new-window', label: '在新窗口打开', icon: ExternalLink },
+  { id: 'copy-link', label: '复制链接', icon: Copy },
+  { id: 'edit', label: '编辑标签', icon: Pencil, separatorBefore: true },
+  { id: 'delete', label: '删除标签', icon: Trash2, danger: true, separatorBefore: true },
+];
+
+const {
+  menu: adminTagMenu,
+  closeMenu: closeAdminTagMenu,
+  onContextMenu: onAdminTagContextMenuRaw,
+  onPointerDown: onAdminTagMenuPointerDown,
+  onKeydown: onAdminTagKeydown,
+} = useTagMenu();
+
+const adminLineMode = computed<LineMode>(
+  () => status.value?.lineMode ?? bootstrap.value?.settings.lineMode ?? 'primary',
+);
+
+function onAdminTagContextMenu(event: MouseEvent, tag: Tag): void {
+  onAdminTagContextMenuRaw(event, tag);
+}
+
+function onAdminTagPointerDown(event: PointerEvent, tag: Tag): void {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('button, a, input, select, textarea')) {
+    return;
+  }
+  onAdminTagMenuPointerDown(event, tag);
+}
+
+function handleAdminTagMenuSelect(action: TagMenuAction): void {
+  const tag = adminTagMenu.value?.tag;
+  closeAdminTagMenu();
+  if (!tag) {
+    return;
+  }
+  if (action === 'open') {
+    void router.push({ path: '/', query: { tab: tag.id } });
+  } else if (action === 'float') {
+    void router.push({ path: '/', query: { float: tag.id } });
+  } else if (action === 'new-window') {
+    window.open(currentTagUrl(tag, adminLineMode.value), '_blank', 'noopener,noreferrer');
+  } else if (action === 'copy-link') {
+    const url = currentTagUrl(tag, adminLineMode.value);
+    void copyToClipboard(url).then((copied) => {
+      showToast(copied ? '已复制标签链接' : '复制链接失败', copied ? 'success' : 'error');
+    });
+  } else if (action === 'edit') {
+    openEdit(tag);
+  } else if (action === 'delete') {
+    void deleteTag(tag);
+  }
+}
 const groupSortDisabled = computed(
   () => orderBusy.value || groupBusy.value || editingGroupId.value !== null,
 );
@@ -625,6 +710,23 @@ async function loadInitial(): Promise<void> {
   } finally {
     loading.value = false;
   }
+  if (!loadError.value) {
+    applyEditQuery();
+  }
+}
+
+function applyEditQuery(): void {
+  const editId = typeof route.query.edit === 'string' ? route.query.edit : '';
+  if (!editId) {
+    return;
+  }
+  const tag = tabs.value.find((item) => item.id === editId);
+  if (tag) {
+    openEdit(tag);
+  }
+  const query = { ...route.query };
+  delete query.edit;
+  void router.replace({ path: '/admin', query });
 }
 
 async function refreshStatus(): Promise<void> {

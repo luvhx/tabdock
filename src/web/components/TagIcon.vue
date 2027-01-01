@@ -9,6 +9,7 @@
       v-if="showImage"
       :src="imageSrc"
       :alt="name"
+      draggable="false"
       loading="lazy"
       referrerpolicy="no-referrer"
       @error="failed = true"

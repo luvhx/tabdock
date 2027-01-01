@@ -1,6 +1,18 @@
+import type { Component } from 'vue';
+
 export type LineMode = 'primary' | 'backup';
 export type StatusMode = 'none' | 'onepanel' | 'http';
 export type TagStatusState = 'up' | 'warn' | 'down' | 'unknown' | 'none';
+export type TagMenuAction = 'open' | 'float' | 'new-window' | 'copy-link' | 'edit' | 'delete';
+
+export interface ContextMenuItem {
+  id: TagMenuAction;
+  label: string;
+  icon?: Component;
+  danger?: boolean;
+  disabled?: boolean;
+  separatorBefore?: boolean;
+}
 
 export interface Group {
   id: string;
