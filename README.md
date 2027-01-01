@@ -4,23 +4,38 @@
 
 [![Build and publish multi-arch image](https://github.com/luvhx/tabquay/actions/workflows/container.yml/badge.svg)](https://github.com/luvhx/tabquay/actions/workflows/container.yml)
 
-一个自托管的标签导航面板，主要特性：
+TabQuay 是一个自托管的标签导航面板：左侧分组侧边栏，右侧 iframe 展示，把 NAS、家庭影院、Web 工具和其他内网服务集中到一个入口；同时可以通过 1Panel 状态接口展示宿主机指标、容器状态，并为每个标签配置主备线路和状态来源。
 
-- 左侧标签栏 + 右侧 iframe 嵌入，标签支持名称、自定义图标 URL（在线图标库搜索）、主备两个线路 URL；
-- 标签页面只保留一条顶栏，状态、刷新和新窗口入口合并到顶栏，iframe 获得更多垂直空间；
-- 分组独立于标签管理并支持排序，标签和分组都支持拖拽排序；侧边栏和总览快捷方式按分组展示；
-- 侧边栏可以收起为一列图标并调整展开宽度，主题支持跟随系统/浅色/深色、自定义主题色、自定义 Logo 与面板名称、毛玻璃和通过 URL 设置全局背景；
-- 弹窗、侧边栏收起、标签切换、页面进入和主题切换带平滑过渡，并遵循系统的减少动效偏好；
-- 一个全局的“主线路 / 备用线路”切换，所有标签和 HTTP 探测同时跟随；
-- 独立的登录页位于展示页之前，展示页和管理页共用同一个登录状态；
-- 总览页默认打开，展示同机 1Panel 的宿主机状态、标签快捷方式和服务状态；
-- 每个标签可单独选择状态来源：不显示、1Panel 容器、HTTP 探测（自动使用当前线路 URL）。
+## 效果图
 
-预构建镜像发布在 GitHub Container Registry：
+| 登录页 | 总览 |
+| --- | --- |
+| ![登录页](docs/screenshots/login.png) | ![总览](docs/screenshots/overview.png) |
+
+| 外观与主题 / 品牌设置 | 在线图标库 |
+| --- | --- |
+| ![外观与主题](docs/screenshots/theme.png) | ![在线图标库](docs/screenshots/icon-library.png) |
+
+| 标签管理 |
+| --- |
+| ![标签管理](docs/screenshots/tags.png) |
+
+## 主要特性
+
+- 标签支持名称、自定义图标 URL、主备两个线路 URL；标签页面只保留一条顶栏，iframe 获得更多垂直空间；
+- 分组独立于标签管理并支持拖拽排序；标签和分组都可以拖拽排序，侧边栏和总览快捷方式按分组展示；
+- 标签编辑页可搜索在线图标库，选择图标后自动填入 Iconify SVG URL；
+- 全局“主线路 / 备用线路”切换，所有标签、iframe 和 HTTP 探测同时跟随；
+- 总览页展示同机 1Panel 的宿主机状态、容器状态、标签快捷方式和服务状态；
+- 支持自定义 Logo URL、全局面板名称、全局背景图片、主题色、明暗模式、毛玻璃和可调节宽度的侧边栏；
+- 独立登录页位于展示页之前，展示页和管理页共用同一个登录状态；
+- 面板容器不需要特权模式、宿主 `/proc` 挂载或 Docker Socket，只向后端暴露固定的 1Panel 只读状态接口。
+
+预构建镜像：
 
 - 镜像：`ghcr.io/luvhx/tabquay:latest`
 - 架构：`linux/amd64`、`linux/arm64`
-- 版本标签在推送 `v*` Git tag 时自动生成，同时更新 `latest`
+- 推送 `v*` tag 时自动构建版本标签并更新 `latest`
 
 ## 架构
 
@@ -37,57 +52,77 @@
 1Panel API（同机，默认 http://host.docker.internal:10086）
 ```
 
-- 浏览器不直接访问 1Panel API，内网地址不会暴露给外网用户。
-- 标签 iframe 仍由浏览器直接加载目标地址：外网访问时，标签的 iframe 地址必须外网可达；只有 1Panel 的状态数据走后端内网代理。
-- 面板容器不需要 `privileged`、宿主 `/proc` 挂载或 Docker Socket。
+- 浏览器不直接访问 1Panel API，内网地址和 API Key 不会暴露给外网用户；
+- 标签 iframe 仍由浏览器直接加载目标地址：外网访问时，目标地址必须外网可达；
+- 1Panel 只用于状态读取，面板后端不做通用反向代理。
 
 ## 快速开始
 
-### 1. 在 1Panel 中准备 API Key
-
-1Panel 2.6.2 中，打开左下角用户菜单 →「API 接口」，启用 API 访问并创建 API Key。
-
-- 官方接口说明：[1Panel API 接口](https://docs.fit2cloud.com/1panel/dev_manual/api_manual)
-- 来源 IP 白名单要包含面板容器访问 1Panel 时的来源地址/网段。通常是 Compose 的 Docker 网段；可以在 2.6.2 的 API Key 访问记录中确认实际来源 IP。
-- 设置一个合适的有效期。API Key 过期后，系统状态和容器状态会变为不可用；HTTP 探测不受影响。
-- API Key 权限较高，请妥善保存；如果当前版本支持子账号或只读角色，建议使用权限最低的账号创建。
-- 1Panel 的 API 端口不要直接暴露到公网，只让本机/内网访问。
-
-### 2. 配置环境变量
+### 1. 获取项目
 
 ```bash
+git clone https://github.com/luvhx/tabquay.git
+cd tabquay
 cp .env.example .env
 ```
+
+需要 Docker 和 Docker Compose。
+
+### 2. 配置环境变量
 
 编辑 `.env`，至少设置：
 
 - `PANEL_PASSWORD`：面板登录密码；
-- `SESSION_SECRET`：建议用 `openssl rand -hex 32` 生成；
+- `SESSION_SECRET`：用 `openssl rand -hex 32` 生成；
 - `ONEPANEL_BASE_URL`：面板后端访问 1Panel 的内网地址，例如 `http://host.docker.internal:10086`；
-- `ONEPANEL_API_KEY`：1Panel API Key；
+- `ONEPANEL_API_KEY`：1Panel API Key；不需要 1Panel 状态时可以留空；
 - `TRUST_PROXY`：反向代理在最前面时保持 `1`。
 
 `.env` 已在 `.gitignore` 中，不要把真实密码和 API Key 提交到仓库。
 
+常用变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PANEL_TITLE` | `TabQuay` | 默认面板名称；在“外观与主题 → 品牌”保存后以界面设置为准 |
+| `PANEL_USERNAME` | `admin` | 登录用户名 |
+| `PANEL_PASSWORD` / `PANEL_PASSWORD_FILE` | 无 | 登录密码；文件形式可用于 Docker secret |
+| `SESSION_SECRET` / `SESSION_SECRET_FILE` | 自动生成 | 会话签名密钥；更换后现有会话失效 |
+| `TRUST_PROXY` | `0` | 位于反向代理之后时设为 `1` |
+| `PANEL_BIND_IP` | `127.0.0.1` | 宿主机监听地址；Compose 使用 |
+| `PANEL_PORT` | `8090` | 宿主机端口；Compose 使用 |
+| `TABQUAY_TAG` | `latest` | Compose 拉取镜像时使用的标签 |
+| `ONEPANEL_BASE_URL` | 空 | 1Panel 内网地址，不要附加 `/api/v2` |
+| `ONEPANEL_API_KEY` | 空 | 1Panel API Key；留空或保持占位符时禁用 1Panel 状态 |
+| `ONEPANEL_TIMEOUT_MS` | `6000` | 1Panel 请求超时 |
+| `SYSTEM_POLL_MS` | `5000` | 系统指标轮询间隔 |
+| `CONTAINER_POLL_MS` | `15000` | 容器列表轮询间隔 |
+| `HTTP_POLL_MS` | `30000` | HTTP 探测轮询间隔 |
+| `NODE_EXTRA_CA_CERTS` | 无 | 1Panel 使用自签 HTTPS 时挂载 CA 的路径 |
+
 ### 3. 启动
 
-使用预构建多架构镜像：
+使用预构建镜像：
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
-或者在本机完整构建（修改源码后推荐）：
+或者在本机构建（修改源码后推荐）：
 
 ```bash
 docker compose up -d --build
 docker compose logs -f panel
 ```
 
-可以通过 `.env` 中的 `TABQUAY_TAG` 固定版本，例如 `TABQUAY_TAG=2.2.2`。
+固定镜像版本：
 
-默认情况下，面板只绑定宿主机的 `127.0.0.1:8090`。如果 1Panel 网站的 OpenResty/Nginx 反向代理在同一台宿主机上，这已经足够。首次验证可以在服务器上执行：
+```env
+TABQUAY_TAG=2.2.2
+```
+
+默认只监听宿主机 `127.0.0.1:8090`。首次验证：
 
 ```bash
 curl -I http://127.0.0.1:8090/login
@@ -102,7 +137,7 @@ curl -I http://127.0.0.1:8090/login
 - 使用有效 HTTPS 证书
 - 建议把 `/admin` 限制在可信来源或登录保护下
 
-Nginx 示例（证书路径按实际情况替换）：
+Nginx 示例：
 
 ```nginx
 server {
@@ -122,107 +157,107 @@ server {
 }
 ```
 
-设置 `TRUST_PROXY=1` 后，面板会按代理转发的客户端 IP 和协议设置登录 Cookie（HTTPS 时带 `Secure`）。如果面板端口直接暴露给公网浏览器，请把 `TRUST_PROXY` 设为 `0`，并强烈建议不要用 HTTP 传输登录密码。
+`TRUST_PROXY=1` 时，面板会按代理转发的客户端 IP 和协议设置登录 Cookie（HTTPS 时带 `Secure`）。如果面板端口直接暴露给公网浏览器，请把 `TRUST_PROXY` 设为 `0`，并避免用 HTTP 传输登录密码。
 
-## 登录与访问
+## 使用说明
 
-- `/login`：独立登录页，未登录访问其他页面会自动跳到这里；
-- `/`：展示页，默认打开内置的“总览”，也可以通过 `/?tab=<id>` 直达某个标签；
-- `/admin`：标签管理页，**没有单独的管理员密码**，与展示页共用同一个登录会话；
-- 默认会话有效期 7 天。修改 `PANEL_PASSWORD` 或更换 `SESSION_SECRET` 后，建议重启服务并重新登录。
+### 登录与路由
 
-## 标签与线路
+- `/login`：独立登录页，未登录访问其他页面会自动跳转到这里；
+- `/`：展示页，默认打开内置总览，也可以通过 `/?tab=<id>` 直达某个标签；
+- `/admin`：标签管理页，没有单独的管理员密码，与展示页共用登录会话；
+- 默认会话有效期 7 天；修改 `PANEL_PASSWORD` 或 `SESSION_SECRET` 后需要重新登录。
 
-每个标签支持：
+登录页会读取服务端公开的品牌设置，显示自定义 Logo 和面板名称；品牌修改入口只在登录后显示。
 
-- 名称（必填）、分组（可选，从已配置分组中选择）、图标 URL（可选，加载失败或留空时使用浅色渐变首字母图标）；
-- 主线路 URL（必填）、备用线路 URL（可选）；
-- 状态来源单选：不显示、1Panel 容器、HTTP 探测。
+### 标签、图标和分组
 
-标签图标：
+每个标签支持以下设置：
 
-- 图标 URL 可以直接填写，也可以在编辑弹窗中点击“图标库”搜索并选取；
-- 图标库通过 Iconify 聚合，提供 SVG Logos、Simple Icons、Skill Icons、Devicon、Lucide、Tabler、Phosphor、Remix Icon、Material Design Icons、Material Symbols、Font Awesome 等图标集；
-- 选中图标后会直接填入 `https://api.iconify.design/...` 在线地址，标签配置不需要上传文件；
-- 搜索请求由访问端浏览器直接发往 `api.iconify.design`，需要访问端能够访问外网；图标本身也以在线 URL 形式加载；
-- 图标来源及许可由各图标库提供，请遵守对应许可。
+- 名称（必填）；
+- 分组（可选；编辑标签时只能选择已有分组，留空表示未分组）；
+- 图标 URL（可选；加载失败或留空时显示浅色渐变首字母图标）；
+- 主线路 URL（必填）、备用线路 URL（可选；留空时沿用主线路）；
+- 状态来源：不显示、1Panel 容器、HTTP 探测。
 
-全局线路开关位于展示页顶部。切换后：
+图标 URL 可以直接填写，也可以在标签编辑弹窗中点击“图标库”搜索并选取：
 
-- 所有已打开/待打开的标签 iframe 都改用对应线路的 URL；
-- 所有 HTTP 探测标签立即改用当前线路的 URL 探测；
-- 1Panel 容器状态的判定与线路无关；
-- 线路选择保存在服务端 `data/config.json` 中，所有访问者共享当前线路。
-
-备用 URL 留空时，备用线路会沿用主 URL。
+- 通过 Iconify 聚合 SVG Logos、Simple Icons、Skill Icons、Devicon、Lucide、Tabler、Phosphor、Remix Icon、Material Design Icons、Material Symbols、Font Awesome 等图标集；
+- 选中后直接填入 `https://api.iconify.design/...` 在线地址，不需要上传文件；
+- 搜索由访问端浏览器直接请求 `api.iconify.design`，需要访问端能够访问外网；图标本身也以在线 URL 加载；
+- 图标来源与许可由各图标库提供，请遵守对应许可。
 
 分组行为：
 
-- 管理页的“分组”区域独立创建、重命名、删除和拖拽排序分组；
-- 标签编辑弹窗只从已配置分组中选择，不能直接输入新分组名；留空表示未分组；
-- 分组的排序决定侧边栏和总览快捷方式中的分组顺序，空分组不会出现在展示页；
-- 标签在管理页按分组折叠展示，默认全部折叠；展开分组后可以拖拽排序组内标签，也可以聚焦拖拽手柄后使用上下方向键移动；
-- 拖拽标签时会显示跟随光标的浮层，标签顺序影响组内标签和快捷方式顺序；
+- 管理页独立创建、重命名、删除和拖拽排序分组；
+- 分组顺序决定侧边栏和总览快捷方式中的顺序，空分组不会出现在展示页；
+- 标签在管理页按分组折叠展示，默认全部折叠；展开后可以拖拽排序，也可以聚焦拖拽手柄后用上下方向键移动；
 - 删除分组后，该分组下的标签变为未分组；
-- 旧版配置中的分组名会在启动时自动迁移为独立分组实体，并保留原来的分组顺序和标签归属。
+- 旧版配置中按标签保存的分组名会在启动时迁移为独立分组，并保留分组顺序和标签归属。
 
-## 侧边栏与主题
+### 线路与状态
 
-登录页、展示页和标签管理页都有“外观与主题”按钮。
+全局线路开关位于展示页顶部。切换后：
 
-侧边栏：
+- 已打开或待打开的标签 iframe 改用对应线路 URL；
+- HTTP 探测标签立即改用当前线路 URL；
+- 1Panel 容器状态判定与线路无关；
+- 线路选择保存在服务端 `data/config.json`，所有访问者共享。
 
-- 顶部按钮可以收起/展开侧边栏；收起后只保留图标列，方便快速切换标签；
-- 展开状态下可以拖动侧边栏右边缘调整宽度，聚焦调整条后也可用左右方向键修改；宽度范围 220–380px；
-- 收起状态会隐藏分组标题，但保留分组分隔线和标签状态点；
-- 鼠标悬停在图标上仍可看到完整标签名和分组名；
-- 折叠状态和展开宽度保存在当前浏览器，不影响其他设备；移动端抽屉保持固定宽度。
-
-主题：
-
-- 外观支持“跟随系统 / 浅色 / 深色”；跟随系统时会随系统外观实时切换；
-- 毛玻璃默认开启，顶栏、侧边栏、卡片、列表行和弹窗使用大半径模糊、柔和玻璃高光和半透明表面，可在外观设置中关闭；
-- 主题色提供青蓝、翡翠、紫罗兰、琥珀、玫瑰、海蓝、樱花预设，也可以使用颜色选择器自定义；
-- 主题色会应用到按钮、高亮边框、侧边栏选中态、状态来源徽标和页面光晕；
-- 背景图片支持填写 `http://` 或 `https://` 图片 URL，浏览器会直接加载并固定在视口上铺满，不随列表滚动，同时叠加适配当前明暗模式的遮罩；
-- 背景图片 URL 保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题”中修改或清除，登录页也会显示已配置的背景；
-- 背景图片由访问端浏览器请求，不经过 TabQuay 后端代理；请确保访问端能直接访问该地址，HTTPS 页面建议使用 HTTPS 图片地址；
-- Logo URL 和面板名称保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题”的“品牌”区域修改，登录页也会使用公开的品牌设置；
-- Logo 支持 `http://`、`https://` 或站内 `/` 开头的图片路径，留空使用默认 Logo；面板名称留空使用服务端默认名称；
-- 未在品牌设置中保存面板名称时，使用 `.env` 的 `PANEL_TITLE`，默认值为 `TabQuay`；
-- “恢复默认”会恢复外观模式和主题色，并重新开启毛玻璃；背景图片使用背景区域中的“清除”按钮单独清除，品牌设置通过品牌区域单独保存；
-- 外观模式、主题色和毛玻璃设置保存在当前浏览器，不会写入 `data/config.json`，也不会同步到其他设备；
-- 切换主题不会影响 iframe 内网站自身的配色；
-- 首屏会读取浏览器缓存的主题，减少刷新时的闪烁。
-
-## 状态来源
+状态来源：
 
 | 选择 | 数据来源 | 说明 |
 | --- | --- | --- |
-| 不显示 | 无 | 侧边栏和快捷方式不显示状态点 |
-| 1Panel 容器 | 1Panel `/api/v2/containers/list` | 容器 `running` 为绿；多个容器需全部运行；1Panel 不可用或容器未找到为灰/未知 |
+| 不显示 | 无 | 不显示状态点 |
+| 1Panel 容器 | 1Panel `/api/v2/containers/list` | 容器 `running` 为绿；多个容器需全部运行；1Panel 不可用或容器未找到为未知 |
 | HTTP 探测 | 面板后端定时 GET 当前线路 URL | 2xx/3xx 可达；401/403 视为可达但需登录；5xx/超时/连接失败为异常 |
 
-实现细节：
+系统指标默认每 5 秒、容器列表每 15 秒、HTTP 探测每 30 秒刷新一次，所有数据由后端缓存。1Panel 不可用时，容器型标签显示未知，HTTP 标签仍会继续工作。
 
-- 系统指标每 5 秒、容器列表每 15 秒、HTTP 探测每 30 秒轮询一次；所有数据由后端缓存；
-- 1Panel 不可用时，容器型标签显示“未知”，HTTP 标签仍会继续工作；
-- 宿主机直接部署、没有 Docker 容器的服务使用 HTTP 探测。HTTP 探测判断的是 URL 可达性，不等同于 systemd 进程是否存在；
-- 容器状态为 `running` 也不代表应用 URL 一定正常；需要区分时可以为该标签选择 HTTP 探测；
-- 1Panel 状态通过后端服务端调用获取，不会从浏览器请求 1Panel。
+### 外观、品牌与侧边栏
 
-## 1Panel 数据源
+登录页、展示页和管理页都有“外观与主题”设置。
 
-- 使用 1Panel 2.6.2 的 v2 API 与 API Key；
-- 读取宿主机指标的接口：`GET /api/v2/dashboard/current/all/all` 和 `GET /api/v2/dashboard/base/all/all`；
-- 读取容器状态的接口：`POST /api/v2/containers/list`；
-- 签名请求头：`1Panel-Timestamp`、`1Panel-Token`，使用官方推荐的 `HMAC-SHA256(API Key, "1panel:" + 时间戳)`；
-- 请求由面板后端发出，API Key 不会返回给前端；
-- 不做通用反向代理，只调用固定的只读状态接口。
+侧边栏：
 
-如果 1Panel 使用自签 HTTPS 证书，可以让 Node 信任 CA，而不是关闭证书校验：把 CA 证书挂载到容器，并设置 `NODE_EXTRA_CA_CERTS`。使用 `extra_hosts` 的 `host.docker.internal` 时，请确认 1Panel 在该地址上可达；如果 1Panel 只监听特定网卡，请把 `ONEPANEL_BASE_URL` 改为对应的内网地址。
+- 顶部按钮可以收起/展开；收起后只保留图标列；
+- 展开时可以拖动右边缘调整宽度，聚焦调整条后也可用左右方向键修改，范围 `220–380px`；
+- 折叠状态和宽度保存在当前浏览器，不影响其他设备；
+- 移动端使用抽屉，宽度固定。
 
-例如增加一个 `compose.override.yml`：
+主题和品牌：
+
+- 外观模式支持“跟随系统 / 浅色 / 深色”；
+- 主题色提供青蓝、翡翠、紫罗兰、琥珀、玫瑰、海蓝、樱花预设，也可以自定义颜色；
+- 毛玻璃默认开启，可在“外观与主题”中关闭；
+- 背景图片支持填写 `http://` 或 `https://` 图片 URL，由访问端浏览器直接加载，不经过面板后端代理；
+- Logo URL 和面板名称保存在服务端 `data/config.json`，所有设备共享；登录后可在“外观与主题 → 品牌”修改；
+- Logo 支持 `http://`、`https://` 或站内 `/` 开头的路径，留空使用默认 Logo；面板名称留空使用 `PANEL_TITLE` 环境变量；
+- 背景图片 URL 也保存在服务端配置中，所有设备共享；背景和品牌修改仅在登录后开放；
+- “恢复默认”只恢复外观模式、主题色和毛玻璃，不会清除背景或品牌设置；
+- 外观模式、主题色、毛玻璃、侧边栏折叠状态和宽度保存在当前浏览器，不会同步到其他设备。
+
+## 1Panel 集成
+
+### 准备 API Key
+
+1Panel 2.6.2 中，打开左下角用户菜单 →「API 接口」，启用 API 访问并创建 API Key。
+
+- 官方接口说明：[1Panel API 接口](https://docs.fit2cloud.com/1panel/dev_manual/api_manual)
+- 来源 IP 白名单要包含面板容器访问 1Panel 时的来源地址或网段，通常是 Compose 的 Docker 网段；可以在 2.6.2 的 API Key 访问记录中确认来源 IP；
+- 设置合适的有效期；API Key 过期后，系统状态和容器状态会变为不可用，HTTP 探测不受影响；
+- API Key 权限较高，请妥善保存；如支持子账号或只读角色，建议使用最低权限账号创建；
+- 1Panel API 端口不要直接暴露到公网，只让本机或内网访问。
+
+### 请求方式
+
+- 使用 1Panel 2.6.2 的 v2 API 和 API Key；
+- 宿主机指标：`GET /api/v2/dashboard/current/all/all` 和 `GET /api/v2/dashboard/base/all/all`；
+- 容器状态：`POST /api/v2/containers/list`；
+- 签名请求头：`1Panel-Timestamp`、`1Panel-Token`，使用 `HMAC-SHA256(API Key, "1panel:" + 时间戳)`；
+- 请求由面板后端发出，API Key 不会返回给前端。
+
+如果 1Panel 使用自签 HTTPS 证书，可以让 Node 信任 CA，而不是关闭证书校验。增加一个 `compose.override.yml`：
 
 ```yaml
 services:
@@ -233,21 +268,29 @@ services:
       NODE_EXTRA_CA_CERTS: /etc/ssl/certs/1panel-ca.crt
 ```
 
-## 数据备份
+使用 `host.docker.internal` 时，请确认 1Panel 在该地址上可达；如果 1Panel 只监听特定网卡，请把 `ONEPANEL_BASE_URL` 改为对应的内网地址。
 
-配置保存在 Docker 命名卷中的 `/app/data/config.json`。备份可以使用：
+## 数据与备份
+
+配置保存在 Docker 命名卷中的 `/app/data/config.json`。备份：
 
 ```bash
 docker compose cp panel:/app/data/config.json ./config.backup.json
 ```
 
-恢复时把文件复制回容器 `/app/data/config.json` 并重启。不要频繁手工编辑该文件；当前服务会在内存中维护配置并原子写入。
+恢复时把文件复制回容器 `/app/data/config.json` 并重启。不要频繁手工编辑该文件；服务会在内存中维护配置并原子写入。
 
-`config.json` 的版本为 v2（`groups` + 标签 `groupId` + `settings.backgroundUrl` + `settings.panelTitle` + `settings.logoUrl`）；启动时会自动迁移 v1 配置，旧版文件中缺少背景、品牌字段时按空值处理，由服务端默认值兜底。
+配置当前为 v2：
+
+- `groups` 和标签的 `groupId`；
+- `settings.lineMode`、`settings.backgroundUrl`；
+- `settings.panelTitle`、`settings.logoUrl`。
+
+启动时会自动迁移 v1 配置；旧版 v2 文件缺少背景、品牌字段时按空值处理，由服务端默认值兜底。
 
 ## 开发与测试
 
-要求 Node.js 22+（本地开发当前使用 Node 24）。
+要求 Node.js 22+（当前开发使用 Node 24）。
 
 ```bash
 npm install
@@ -258,23 +301,24 @@ npm run build
 npm start
 ```
 
-前端开发时可开两个终端：
+前端开发可以开两个终端：
 
 ```bash
 npm run dev:server
 npm run dev:web
 ```
 
-`vite` 在 `5173` 端口启动，并把 `/api` 代理到本地 `8090`。生产/测试请使用 `npm run build && npm start`，让后端直接托管 `dist/web`。
+Vite 在 `5173` 启动，并把 `/api` 代理到本地 `8090`。生产/测试请使用 `npm run build && npm start`，让后端直接托管 `dist/web`。
 
-测试包含：
+测试覆盖：
 
-- 1Panel HMAC 签名和 API 响应解析（本地伪 1Panel HTTP 服务）；
-- 线路 URL 解析、HTTP 状态分类、容器状态聚合；
-- 配置持久化、排序、删除和线路保存；
-- 请求数据校验。
+- 1Panel HMAC 签名和 API 响应解析；
+- 线路 URL 解析、HTTP 状态分类和容器状态聚合；
+- 配置持久化、排序、删除、设置保存和 v1/v2 迁移；
+- 标签、分组和品牌设置的数据校验；
+- 主题和背景 URL 工具。
 
-本项目也包含一个用于本地联调的伪 1Panel 接口服务，可按需运行：
+本地联调可以运行伪 1Panel 服务：
 
 ```bash
 node test/mock-onepanel.mjs
@@ -282,19 +326,21 @@ node test/mock-onepanel.mjs
 
 ## 排错
 
-- **系统状态一直不可用**：检查 `ONEPANEL_BASE_URL` 是否能被面板容器访问、1Panel API 是否启用、API Key 是否过期。2.6.2 的 API Key 访问记录可以查看来源 IP 与失败原因。
-- **提示 `source IP not allowed` 或 IP 白名单错误**：白名单填的是面板容器访问 1Panel 时网络层看到的来源 IP，不一定是浏览器/公网 IP；可把 Compose 网络网段加入白名单。
+- **系统状态一直不可用**：检查 `ONEPANEL_BASE_URL` 是否能被面板容器访问、1Panel API 是否启用、API Key 是否过期；2.6.2 的访问记录可以查看来源 IP 和失败原因。
+- **提示 `source IP not allowed` 或白名单错误**：白名单填的是面板容器访问 1Panel 时网络层看到的来源 IP，不一定是浏览器或公网 IP；可把 Compose 网络网段加入白名单。
 - **容器状态一直未知**：确认标签绑定的是 1Panel 容器列表中的准确名称；宿主机直接部署的服务请改用 HTTP 探测。
-- **登录后又被踢回登录页**：如果使用了反向代理，确认转发了 `Host`、`X-Forwarded-For`、`X-Forwarded-Proto`，并设置 `TRUST_PROXY=1`。
-- **iframe 白屏**：目标站可能发送了 `X-Frame-Options` / CSP `frame-ancestors`，或者面板为 HTTPS 而目标为 HTTP（混合内容）。请使用“新窗口打开”或调整目标服务。
-- **HTTP 标签状态有延迟**：容器列表默认 15 秒、HTTP 探测默认 30 秒刷新一次；可以调整 `CONTAINER_POLL_MS` 和 `HTTP_POLL_MS`。
+- **登录后被踢回登录页**：使用反向代理时，确认转发了 `Host`、`X-Forwarded-For`、`X-Forwarded-Proto`，并设置 `TRUST_PROXY=1`。
+- **iframe 白屏**：目标站可能发送了 `X-Frame-Options` 或 CSP `frame-ancestors`，也可能因为面板 HTTPS 而目标为 HTTP 被混合内容拦截；请使用“新窗口打开”或调整目标服务。
+- **图标搜索没有结果**：确认访问端可以访问 `api.iconify.design`；也可以直接粘贴图标 URL。若自定义 Logo 加载失败，会自动回退到默认 Logo。
+- **HTTP 状态有延迟**：默认每 30 秒探测一次；可以调整 `CONTAINER_POLL_MS` 和 `HTTP_POLL_MS`。
 
-## 已知限制与安全事项
+## 安全与已知限制
 
 - 被 `X-Frame-Options` 或 CSP `frame-ancestors` 禁止的网站无法嵌入，面板会提示并提供“新窗口打开”；
 - 面板使用 HTTPS 时，iframe 中的 HTTP 页面会被浏览器按混合内容拦截；
-- 外网访问时，iframe 的 URL 必须外网可达；面板后端代理 1Panel 状态不等于代理所有标签页面；
-- 1Panel API Key 是较高权限凭据，只放在后端；如果不希望面板容器持有它，可以另外加一个只读状态采集器作为隔离层；
-- 标签 iframe 和自定义图标由浏览器直接加载外部地址，只添加可信 URL；面板只能保护自己的登录和状态数据，不能替外部站点完成认证；
-- HTTP 探测由管理员配置的标签 URL 触发，属于服务端请求能力。只给可信管理员开放管理页，并限制后台的外网访问范围；
+- 外网访问时，iframe 地址和自定义背景、图标、Logo 必须能被访问端加载；面板后端代理 1Panel 状态不等于代理所有标签页面；
+- 1Panel API Key 是较高权限凭据，只放在后端；如果不希望面板容器持有它，可以另行增加只读状态采集器作为隔离层；
+- 标签 iframe、自定义图标和背景由浏览器直接加载外部地址，只添加可信 URL；面板只能保护自己的登录和状态数据，不能替外部站点完成认证；
+- HTTP 探测由管理员配置的标签 URL 触发，属于服务端请求能力；只给可信管理员开放管理页，并限制后台外网访问范围；
+- 在线图标搜索依赖 `api.iconify.design`；图标版权和许可由对应图标库提供；
 - 不提供多用户、角色权限、systemd 进程级探测、通用反向代理或 iframe 跨站登录态修复。
