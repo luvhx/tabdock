@@ -149,22 +149,27 @@ export function initialForName(name: string): string {
   return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 }
 
-const ICON_COLORS = [
-  ['#0f766e', '#14b8a6'],
-  ['#1d4ed8', '#38bdf8'],
-  ['#6d28d9', '#a78bfa'],
-  ['#9d174d', '#fb7185'],
-  ['#92400e', '#fbbf24'],
-  ['#155e75', '#22d3ee'],
+const ICON_PALETTES = [
+  { from: '#dcf8ef', to: '#9fe3d1', ink: '#0e5a52' },
+  { from: '#dceeff', to: '#9fc9f5', ink: '#214e79' },
+  { from: '#d4f4f8', to: '#9ad9e8', ink: '#145a69' },
+  { from: '#ece5ff', to: '#c8b9f7', ink: '#4b3a81' },
+  { from: '#ffe3ef', to: '#f7b9d5', ink: '#7a3557' },
+  { from: '#ffe9d4', to: '#f8c8a5', ink: '#7a4828' },
+  { from: '#fff7ce', to: '#f5df92', ink: '#6a541a' },
+  { from: '#e7e9ff', to: '#b9bcf3', ink: '#3d427f' },
 ];
 
-export function iconGradient(name: string): string {
+export function iconStyle(name: string): { background: string; color: string } {
   let hash = 0;
   for (const char of name) {
     hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   }
-  const [from, to] = ICON_COLORS[hash % ICON_COLORS.length];
-  return `linear-gradient(135deg, ${from}, ${to})`;
+  const palette = ICON_PALETTES[hash % ICON_PALETTES.length] ?? ICON_PALETTES[0]!;
+  return {
+    background: `linear-gradient(140deg, ${palette.from}, ${palette.to})`,
+    color: palette.ink,
+  };
 }
 
 export function isHttpUrl(value: string): boolean {

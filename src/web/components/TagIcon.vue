@@ -1,11 +1,12 @@
 <template>
   <span
     class="tag-icon"
-    :style="{ width: `${size}px`, height: `${size}px`, background: iconGradient(name) }"
+    :class="{ 'tag-icon--fallback': !showImage }"
+    :style="{ width: `${size}px`, height: `${size}px`, ...iconStyle(name) }"
     aria-hidden="true"
   >
     <img
-      v-if="src && !failed"
+      v-if="showImage"
       :src="src"
       :alt="name"
       loading="lazy"
@@ -20,7 +21,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { iconGradient, initialForName } from '../utils';
+import { iconStyle, initialForName } from '../utils';
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +33,7 @@ const props = withDefaults(
 );
 
 const failed = ref(false);
+const showImage = computed(() => Boolean(props.src && !failed.value));
 const initial = computed(() => initialForName(props.name));
 
 watch(
