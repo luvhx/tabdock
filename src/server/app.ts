@@ -149,7 +149,7 @@ export function createApp(deps: AppDependencies): express.Express {
                 scriptSrc: ["'self'"],
                 styleSrc: ["'self'", "'unsafe-inline'"],
                 imgSrc: ["'self'", 'data:', 'http:', 'https:'],
-                connectSrc: ["'self'"],
+                connectSrc: ["'self'", 'https://api.iconify.design'],
                 fontSrc: ["'self'", 'data:'],
                 frameSrc: ['http:', 'https:'],
                 formAction: ["'self'"],

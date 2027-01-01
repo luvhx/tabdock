@@ -36,8 +36,19 @@
                 <span v-if="errors.name" class="field-error">{{ errors.name }}</span>
               </label>
 
-              <label class="field" :class="{ 'has-error': errors.iconUrl }">
-                <span>图标 URL <em>可选</em></span>
+              <div class="field" :class="{ 'has-error': errors.iconUrl }">
+                <span>
+                  图标 URL <em>可选</em>
+                  <button
+                    type="button"
+                    class="field-action"
+                    :disabled="saving"
+                    @click="iconPickerOpen = true"
+                  >
+                    <LayoutGrid :size="14" />
+                    图标库
+                  </button>
+                </span>
                 <span class="icon-input-row">
                   <TagIcon :src="form.iconUrl.trim()" :name="form.name || '?'" :size="38" />
                   <input
@@ -45,11 +56,12 @@
                     type="url"
                     placeholder="https://example.com/icon.png"
                     autocomplete="off"
+                    aria-label="图标 URL"
                     :disabled="saving"
                   />
                 </span>
                 <span v-if="errors.iconUrl" class="field-error">{{ errors.iconUrl }}</span>
-              </label>
+              </div>
 
               <label class="field field--full" :class="{ 'has-error': errors.groupId }">
                 <span>分组 <em>可选</em></span>
@@ -188,6 +200,14 @@
       </div>
     </Transition>
   </Teleport>
+
+  <IconLibraryModal
+    :open="iconPickerOpen"
+    :initial-query="form.name"
+    :current-url="form.iconUrl.trim()"
+    @close="iconPickerOpen = false"
+    @select="applyIconUrl"
+  />
 </template>
 
 <script setup lang="ts">
@@ -197,12 +217,14 @@ import {
   Check,
   Circle,
   Globe2,
+  LayoutGrid,
   Loader2,
   Server,
   X,
 } from '@lucide/vue';
 import type { Group, OnePanelContainerOption, Tag, TagInput } from '../types';
 import { isHttpUrl } from '../utils';
+import IconLibraryModal from './IconLibraryModal.vue';
 import TagIcon from './TagIcon.vue';
 
 const props = withDefaults(
@@ -244,6 +266,7 @@ const form = reactive<TagInput>({
 const errors = reactive<Record<string, string>>({});
 const manualContainers = ref('');
 const nameInput = ref<HTMLInputElement | null>(null);
+const iconPickerOpen = ref(false);
 let bodyWasLocked = false;
 let previousOverflow = '';
 
@@ -347,8 +370,15 @@ function submit(): void {
   });
 }
 
+function applyIconUrl(url: string): void {
+  form.iconUrl = url;
+  delete errors.iconUrl;
+  iconPickerOpen.value = false;
+}
+
 function requestClose(): void {
   if (!props.saving) {
+    iconPickerOpen.value = false;
     emit('close');
   }
 }
@@ -407,8 +437,14 @@ function unlockBody(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && props.open && !props.saving) {
-    requestClose();
+  if (event.key === 'Escape' && props.open) {
+    if (iconPickerOpen.value) {
+      iconPickerOpen.value = false;
+      return;
+    }
+    if (!props.saving) {
+      requestClose();
+    }
   }
 }
 
@@ -417,9 +453,11 @@ watch(
   (open) => {
     if (open) {
       resetForm();
+      iconPickerOpen.value = false;
       lockBody();
       void nextTick(() => nameInput.value?.focus());
     } else {
+      iconPickerOpen.value = false;
       unlockBody();
     }
   },

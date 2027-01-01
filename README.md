@@ -6,7 +6,7 @@
 
 一个自托管的标签导航面板，主要特性：
 
-- 左侧标签栏 + 右侧 iframe 嵌入，标签支持名称、自定义图标 URL、主备两个线路 URL；
+- 左侧标签栏 + 右侧 iframe 嵌入，标签支持名称、自定义图标 URL（在线图标库搜索）、主备两个线路 URL；
 - 标签页面只保留一条顶栏，状态、刷新和新窗口入口合并到顶栏，iframe 获得更多垂直空间；
 - 分组独立于标签管理并支持排序，标签和分组都支持拖拽排序；侧边栏和总览快捷方式按分组展示；
 - 侧边栏可以收起为一列图标并调整展开宽度，主题支持跟随系统/浅色/深色、自定义主题色、自定义 Logo 与面板名称、毛玻璃和通过 URL 设置全局背景；
@@ -85,7 +85,7 @@ docker compose up -d --build
 docker compose logs -f panel
 ```
 
-可以通过 `.env` 中的 `TABQUAY_TAG` 固定版本，例如 `TABQUAY_TAG=2.1.0`。
+可以通过 `.env` 中的 `TABQUAY_TAG` 固定版本，例如 `TABQUAY_TAG=2.2.0`。
 
 默认情况下，面板只绑定宿主机的 `127.0.0.1:8090`。如果 1Panel 网站的 OpenResty/Nginx 反向代理在同一台宿主机上，这已经足够。首次验证可以在服务器上执行：
 
@@ -138,6 +138,14 @@ server {
 - 名称（必填）、分组（可选，从已配置分组中选择）、图标 URL（可选，加载失败或留空时使用浅色渐变首字母图标）；
 - 主线路 URL（必填）、备用线路 URL（可选）；
 - 状态来源单选：不显示、1Panel 容器、HTTP 探测。
+
+标签图标：
+
+- 图标 URL 可以直接填写，也可以在编辑弹窗中点击“图标库”搜索并选取；
+- 图标库通过 Iconify 聚合，提供 SVG Logos、Simple Icons、Skill Icons、Devicon、Lucide、Tabler、Phosphor、Remix Icon、Material Design Icons、Material Symbols、Font Awesome 等图标集；
+- 选中图标后会直接填入 `https://api.iconify.design/...` 在线地址，标签配置不需要上传文件；
+- 搜索请求由访问端浏览器直接发往 `api.iconify.design`，需要访问端能够访问外网；图标本身也以在线 URL 形式加载；
+- 图标来源及许可由各图标库提供，请遵守对应许可。
 
 全局线路开关位于展示页顶部。切换后：
 
