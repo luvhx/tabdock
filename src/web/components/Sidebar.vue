@@ -2,7 +2,7 @@
   <aside class="sidebar" :class="{ open: mobileOpen, 'is-collapsed': collapsed }">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">
-        <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
+        <img class="brand-logo" src="/logo.png" alt="" draggable="false" />
       </div>
       <div class="brand-copy">
         <strong>{{ panelTitle }}</strong>

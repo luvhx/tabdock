@@ -196,15 +196,28 @@ export function createApp(deps: AppDependencies): express.Express {
       }
     });
   });
-  app.get(['/logo.svg', '/favicon.svg'], (_req, res) => {
-    res.sendFile(path.join(webDistDir, 'logo.svg'), (error) => {
+  app.get('/logo.png', (_req, res) => {
+    res.sendFile(path.join(webDistDir, 'logo.png'), (error) => {
       if (error) {
         res.status(204).end();
       }
     });
   });
+  app.get('/favicon.png', (_req, res) => {
+    res.sendFile(path.join(webDistDir, 'favicon.png'), (error) => {
+      if (error) {
+        res.status(204).end();
+      }
+    });
+  });
+  app.get('/logo.svg', (_req, res) => {
+    res.redirect(302, '/logo.png');
+  });
+  app.get('/favicon.svg', (_req, res) => {
+    res.redirect(302, '/favicon.png');
+  });
   app.get('/favicon.ico', (_req, res) => {
-    res.redirect(302, '/logo.svg');
+    res.redirect(302, '/favicon.png');
   });
 
   app.get('/healthz', (_req, res) => {

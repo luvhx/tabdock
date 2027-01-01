@@ -9,7 +9,7 @@
       </div>
       <div class="login-brand">
         <div class="brand-mark brand-mark--large" aria-hidden="true">
-          <img class="brand-logo" src="/logo.svg" alt="" draggable="false" />
+          <img class="brand-logo" src="/logo.png" alt="" draggable="false" />
         </div>
         <span>TabQuay</span>
       </div>
