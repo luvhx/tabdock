@@ -408,17 +408,24 @@ function syncSelectionFromUrl(): void {
   }
 }
 
-function writeTabToUrl(id: string | null): void {
+function writeTabToUrl(id: string | null, mode: 'push' | 'replace' = 'push'): void {
   const url = new URL(window.location.href);
   if (id) {
     url.searchParams.set('tab', id);
   } else {
     url.searchParams.delete('tab');
   }
-  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  const state = { tab: id };
+  if (mode === 'replace') {
+    window.history.replaceState(state, '', nextUrl);
+  } else {
+    window.history.pushState(state, '', nextUrl);
+  }
 }
 
 function selectTab(id: string | null): void {
+  const previousId = selectedId.value;
   if (id) {
     if (!tabs.value.some((tag) => tag.id === id)) {
       return;
@@ -430,7 +437,9 @@ function selectTab(id: string | null): void {
   } else {
     selectedId.value = null;
   }
-  writeTabToUrl(selectedId.value);
+  if (selectedId.value !== previousId) {
+    writeTabToUrl(selectedId.value);
+  }
   mobileOpen.value = false;
 }
 
@@ -525,6 +534,7 @@ async function logout(): Promise<void> {
 
 function handlePopState(): void {
   syncSelectionFromUrl();
+  mobileOpen.value = false;
 }
 
 function handleVisibilityChange(): void {
