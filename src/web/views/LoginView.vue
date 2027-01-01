@@ -11,8 +11,9 @@
         <div class="brand-mark brand-mark--large" aria-hidden="true">
           <BrandLogo />
         </div>
-        <h1>登录到 {{ branding.panelTitle }}</h1>
       </div>
+
+      <h1>登录到 {{ branding.panelTitle }}</h1>
 
       <form class="login-form" @submit.prevent="submit">
         <label class="field">
