@@ -1,8 +1,8 @@
 <template>
   <span
     class="tag-icon"
-    :class="{ 'tag-icon--fallback': !showImage }"
-    :style="{ width: `${size}px`, height: `${size}px`, ...iconStyle(name) }"
+    :class="showImage ? 'tag-icon--image' : 'tag-icon--fallback'"
+    :style="containerStyle"
     aria-hidden="true"
   >
     <img
@@ -36,6 +36,11 @@ const failed = ref(false);
 const showImage = computed(() => Boolean(props.src && !failed.value));
 const imageSrc = computed(() => proxiedIconUrl(props.src));
 const initial = computed(() => initialForName(props.name));
+const containerStyle = computed(() =>
+  showImage.value
+    ? { width: `${props.size}px`, height: `${props.size}px` }
+    : { width: `${props.size}px`, height: `${props.size}px`, ...iconStyle(props.name) },
+);
 
 watch(
   () => props.src,
