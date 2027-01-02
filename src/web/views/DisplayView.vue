@@ -265,8 +265,6 @@ const sidebarResizing = ref(false);
 const shellStyle = computed(() => ({ '--sidebar-width': `${sidebarWidth.value}px` }));
 let resizeStartX = 0;
 let resizeStartWidth = DEFAULT_SIDEBAR_WIDTH;
-let resizeFrame: number | undefined;
-let pendingSidebarWidth: number | null = null;
 let statusTimer: number | undefined;
 const { branding, setBranding } = useBranding();
 const editTag = ref<Tag | null>(null);
@@ -393,17 +391,7 @@ function handleSidebarResizeMove(event: PointerEvent): void {
     return;
   }
   event.preventDefault();
-  pendingSidebarWidth = clampSidebarWidth(resizeStartWidth + event.clientX - resizeStartX);
-  if (resizeFrame !== undefined) {
-    return;
-  }
-  resizeFrame = window.requestAnimationFrame(() => {
-    resizeFrame = undefined;
-    if (sidebarResizing.value && pendingSidebarWidth !== null) {
-      sidebarWidth.value = pendingSidebarWidth;
-      pendingSidebarWidth = null;
-    }
-  });
+  sidebarWidth.value = clampSidebarWidth(resizeStartWidth + event.clientX - resizeStartX);
 }
 
 function handleSidebarResizeUp(): void {
@@ -415,14 +403,6 @@ function handleSidebarResizeBlur(): void {
 }
 
 function finishSidebarResize(commit: boolean): void {
-  if (resizeFrame !== undefined) {
-    window.cancelAnimationFrame(resizeFrame);
-    resizeFrame = undefined;
-  }
-  if (pendingSidebarWidth !== null) {
-    sidebarWidth.value = pendingSidebarWidth;
-    pendingSidebarWidth = null;
-  }
   if (!sidebarResizing.value) {
     return;
   }

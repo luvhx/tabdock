@@ -902,24 +902,6 @@ body.is-sidebar-resizing {
   user-select: none;
 }
 
-body.is-sidebar-resizing .sidebar,
-body.is-sidebar-resizing .topbar,
-body.is-sidebar-resizing .metric-card,
-body.is-sidebar-resizing .shortcut-card,
-body.is-sidebar-resizing .admin-row,
-body.is-sidebar-resizing .admin-group-panel,
-body.is-sidebar-resizing .source-item,
-body.is-sidebar-resizing .notice,
-body.is-sidebar-resizing .empty-state {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-body.is-sidebar-resizing .sidebar,
-body.is-sidebar-resizing .display-shell {
-  transition: none;
-}
-
 .sidebar {
   display: flex;
   flex-direction: column;
