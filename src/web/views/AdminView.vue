@@ -12,7 +12,7 @@
       <div class="admin-topbar-actions">
         <RouterLink class="btn btn-secondary btn-sm" to="/">
           <ArrowLeft :size="15" />
-          <span>返回展示</span>
+          <span>返回面板</span>
         </RouterLink>
         <ThemeMenu />
         <div class="admin-user" :title="user">

@@ -76,9 +76,9 @@
     </nav>
 
     <div class="side-footer">
-      <RouterLink class="side-item side-admin-link" to="/admin" title="管理标签" aria-label="管理标签">
+      <RouterLink class="side-item side-admin-link" to="/admin" title="管理" aria-label="管理">
         <Settings :size="18" />
-        <span class="side-item-label">管理标签</span>
+        <span class="side-item-label">管理</span>
       </RouterLink>
       <div class="side-user">
         <span class="avatar" aria-hidden="true">
