@@ -1795,7 +1795,7 @@ body.is-sidebar-resizing {
 
 .shortcut-card:hover .shortcut-arrow {
   color: var(--accent);
-  transform: translate(2px, -2px);
+  transform: translateX(2px);
 }
 
 .empty-state {

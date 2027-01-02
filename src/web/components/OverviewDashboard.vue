@@ -178,7 +178,12 @@
               :key="tag.id"
               type="button"
               class="shortcut-card"
-              @click="$emit('open-tab', tag.id)"
+              aria-haspopup="menu"
+              @click="openShortcut(tag)"
+              @contextmenu="onTagContextMenu($event, tag)"
+              @pointerdown="onMenuPointerDown($event, tag)"
+              @keydown="onTagKeydown($event, tag)"
+              @dragstart.prevent
             >
               <TagIcon :src="tag.iconUrl" :name="tag.name" :size="44" />
               <span class="shortcut-copy">
@@ -188,7 +193,7 @@
                 </span>
                 <span class="shortcut-url">{{ urlHost(currentTagUrl(tag, lineMode)) }}</span>
               </span>
-              <ExternalLink :size="16" class="shortcut-arrow" aria-hidden="true" />
+              <ChevronRight :size="17" class="shortcut-arrow" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -201,6 +206,16 @@
         <RouterLink class="btn btn-primary btn-sm" to="/admin">去添加标签</RouterLink>
       </div>
     </section>
+
+    <TagContextMenu
+      :open="Boolean(tagMenu)"
+      :x="tagMenu?.x ?? 0"
+      :y="tagMenu?.y ?? 0"
+      :title="tagMenu?.tag.name ?? ''"
+      :items="menuItems"
+      @close="closeMenu"
+      @select="handleMenuSelect"
+    />
   </section>
 </template>
 
@@ -210,25 +225,33 @@ import { RouterLink } from 'vue-router';
 import {
   AlertTriangle,
   ArrowDown,
+  ArrowUpRight,
   ArrowUp,
+  ChevronRight,
   Clock3,
+  Copy,
   Cpu,
   ExternalLink,
   Gauge,
   HardDrive,
   MemoryStick,
   Network,
+  Pencil,
+  PictureInPicture2,
   Plus,
   Server,
 } from '@lucide/vue';
 import type {
   ContainerSourceSnapshot,
+  ContextMenuItem,
   Group,
   LineMode,
   SystemSnapshot,
   Tag,
+  TagMenuAction,
   TagStatus,
 } from '../types';
+import { useTagMenu } from '../useTagMenu';
 import {
   currentTagUrl,
   formatBytes,
@@ -240,6 +263,7 @@ import {
   urlHost,
 } from '../utils';
 import StatusDot from './StatusDot.vue';
+import TagContextMenu from './TagContextMenu.vue';
 import TagIcon from './TagIcon.vue';
 
 const props = defineProps<{
@@ -251,9 +275,42 @@ const props = defineProps<{
   lineMode: LineMode;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (event: 'open-tab', id: string): void;
+  (event: 'menu-action', action: TagMenuAction, tag: Tag): void;
 }>();
+
+const menuItems: ContextMenuItem[] = [
+  { id: 'open', label: '打开', icon: ArrowUpRight },
+  { id: 'float', label: '悬浮打开', icon: PictureInPicture2 },
+  { id: 'new-window', label: '在新窗口打开', icon: ExternalLink },
+  { id: 'copy-link', label: '复制链接', icon: Copy },
+  { id: 'edit', label: '编辑标签', icon: Pencil, separatorBefore: true },
+];
+
+const {
+  menu: tagMenu,
+  closeMenu,
+  onContextMenu: onTagContextMenu,
+  onPointerDown: onMenuPointerDown,
+  onKeydown: onTagKeydown,
+  consumeClick: consumeMenuClick,
+} = useTagMenu();
+
+function openShortcut(tag: Tag): void {
+  if (consumeMenuClick()) {
+    return;
+  }
+  emit('open-tab', tag.id);
+}
+
+function handleMenuSelect(action: TagMenuAction): void {
+  const selectedTag = tagMenu.value?.tag;
+  closeMenu();
+  if (selectedTag) {
+    emit('menu-action', action, selectedTag);
+  }
+}
 
 const metrics = computed(() => props.system.metrics);
 const host = computed(() => props.system.host);

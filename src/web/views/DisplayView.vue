@@ -30,7 +30,7 @@
       :mobile-open="mobileOpen"
       :collapsed="sidebarCollapsed"
       @select="selectTab"
-      @menu-action="handleSidebarMenuAction"
+      @menu-action="handleTagMenuAction"
       @float="handleSidebarFloat"
       @close="mobileOpen = false"
       @logout="logout"
@@ -141,6 +141,7 @@
           :containers="containersSnapshot"
           :line-mode="lineMode"
           @open-tab="selectTab"
+          @menu-action="handleTagMenuAction"
         />
 
         <div v-else class="tag-stage">
@@ -579,7 +580,7 @@ async function copyTagLink(tag: Tag): Promise<void> {
   showToast(copied ? '已复制标签链接' : '复制链接失败', copied ? 'success' : 'error');
 }
 
-function handleSidebarMenuAction(action: TagMenuAction, tag: Tag): void {
+function handleTagMenuAction(action: TagMenuAction, tag: Tag): void {
   if (action === 'open') {
     selectTab(tag.id);
   } else if (action === 'float') {
