@@ -150,36 +150,7 @@
         </div>
       </header>
 
-      <div v-if="statusError || actionError || selectedCrossSiteHint" class="display-alerts" aria-live="polite">
-        <div v-if="selectedCrossSiteHint" class="notice notice-info cross-site-hint" role="status">
-          <Info :size="18" aria-hidden="true" />
-          <div class="cross-site-hint-copy">
-            <strong>跨站登录提示</strong>
-            <span>
-              当前面板与“{{ selectedCrossSiteHint.tag.name }}”不在同一站点。部分服务在 iframe
-              中可能无法保存登录 Cookie，表现为登录后跳回登录页或提示密码错误；如遇到，请在新窗口打开。
-            </span>
-          </div>
-          <div class="cross-site-hint-actions">
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              @click="openExternalTag(selectedCrossSiteHint.tag)"
-            >
-              <ExternalLink :size="14" />
-              在新窗口打开
-            </button>
-            <button
-              type="button"
-              class="icon-button"
-              title="关闭跨站提示"
-              aria-label="关闭跨站登录提示"
-              @click="dismissCrossSiteHint(selectedCrossSiteHint.key)"
-            >
-              <X :size="17" />
-            </button>
-          </div>
-        </div>
+      <div v-if="statusError || actionError" class="display-alerts" aria-live="polite">
         <div v-if="statusError" class="notice notice-warning">
           <AlertTriangle :size="18" />
           <div>
@@ -258,6 +229,45 @@
     @edit-tab="handlePaletteEdit"
     @command="handlePaletteCommand"
   />
+
+  <Teleport to="body">
+    <Transition name="cross-site-hint-pop">
+      <aside
+        v-if="selectedCrossSiteHint"
+        class="cross-site-hint-popover"
+        role="status"
+        aria-live="polite"
+      >
+        <Info :size="19" aria-hidden="true" />
+        <div class="cross-site-hint-popover-copy">
+          <strong>跨站登录提示</strong>
+          <span>
+            当前面板与“{{ selectedCrossSiteHint.tag.name }}”不在同一站点。部分服务在 iframe
+            中可能无法保存登录 Cookie，表现为登录后跳回登录页或提示密码错误；如遇到，请在新窗口打开。
+          </span>
+        </div>
+        <div class="cross-site-hint-popover-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click="openExternalTag(selectedCrossSiteHint.tag)"
+          >
+            <ExternalLink :size="14" />
+            在新窗口打开
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            title="关闭跨站提示"
+            aria-label="关闭跨站登录提示"
+            @click="dismissCrossSiteHint(selectedCrossSiteHint.key)"
+          >
+            <X :size="17" />
+          </button>
+        </div>
+      </aside>
+    </Transition>
+  </Teleport>
 
   <TagFormModal
     :open="editModalOpen"
