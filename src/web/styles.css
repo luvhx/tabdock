@@ -3563,28 +3563,24 @@ body.is-tag-dragging {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
+  flex-wrap: wrap;
+  align-content: center;
   gap: 4px;
   min-width: 0;
-  max-width: 360px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  max-width: min(520px, 42vw);
 }
 
 .topbar-minimized:empty {
   display: none;
 }
 
-.topbar-minimized::-webkit-scrollbar {
-  display: none;
-}
-
 .topbar-minimized-item {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   align-items: center;
   gap: 5px;
   height: 30px;
-  max-width: 140px;
+  max-width: 120px;
   padding: 0 8px;
   color: var(--muted);
   font-size: 11px;
@@ -5151,7 +5147,7 @@ body.is-tag-dragging {
 
 @media (max-width: 780px) {
   .topbar-minimized {
-    max-width: 150px;
+    max-width: min(200px, 50vw);
   }
 
   .topbar-minimized-item span {
