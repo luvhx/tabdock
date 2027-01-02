@@ -281,6 +281,7 @@ const props = withDefaults(
   defineProps<{
     open: boolean;
     editing?: Tag | null;
+    initialGroupId?: string | null;
     groups?: Group[];
     containers?: OnePanelContainerOption[];
     containersLoading?: boolean;
@@ -290,6 +291,7 @@ const props = withDefaults(
   }>(),
   {
     editing: null,
+    initialGroupId: null,
     groups: () => [],
     containers: () => [],
     containersLoading: false,
@@ -365,7 +367,10 @@ function resetForm(): void {
     form.containers = [...props.editing.containers];
   } else {
     form.name = '';
-    form.groupId = null;
+    form.groupId =
+      props.initialGroupId && props.groups.some((group) => group.id === props.initialGroupId)
+        ? props.initialGroupId
+        : null;
     form.iconUrl = '';
     form.urlPrimary = '';
     form.urlBackup = '';

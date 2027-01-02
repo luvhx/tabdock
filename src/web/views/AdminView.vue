@@ -48,7 +48,7 @@
           <div>
             <h1>标签管理</h1>
           </div>
-          <button type="button" class="btn btn-primary" @click="openCreate">
+          <button type="button" class="btn btn-primary" @click="openCreate()">
             <Plus :size="17" />
             添加标签
           </button>
@@ -183,6 +183,16 @@
                 <span class="admin-group-count">{{ section.tags.length }} 个标签</span>
 
                 <div v-if="section.group" class="admin-group-actions">
+                  <button
+                    type="button"
+                    class="icon-button"
+                    :title="`在分组“${section.title}”下添加标签`"
+                    :aria-label="`在分组“${section.title}”下添加标签`"
+                    :disabled="groupBusy || orderBusy"
+                    @click="openCreate(section.group.id)"
+                  >
+                    <Plus :size="17" />
+                  </button>
                   <template v-if="editingGroupId === section.group.id">
                     <button
                       type="button"
@@ -320,7 +330,7 @@
           <div class="empty-icon"><Plus :size="22" /></div>
           <strong>还没有标签</strong>
           <p>创建第一个标签后，它会同时出现在展示页侧边栏和总览快捷方式中。</p>
-          <button type="button" class="btn btn-primary btn-sm" @click="openCreate">
+          <button type="button" class="btn btn-primary btn-sm" @click="openCreate()">
             <Plus :size="15" />
             添加标签
           </button>
@@ -331,6 +341,7 @@
     <TagFormModal
       :open="modalOpen"
       :editing="editingTag"
+      :initial-group-id="createInitialGroupId"
       :groups="groups"
       :containers="containerResponse?.containers ?? []"
       :containers-loading="containersLoading"
@@ -419,6 +430,7 @@ const pageError = ref('');
 const statusError = ref('');
 const modalOpen = ref(false);
 const editingTag = ref<Tag | null>(null);
+const createInitialGroupId = ref<string | null>(null);
 const modalError = ref('');
 const saving = ref(false);
 const orderBusy = ref(false);
@@ -754,8 +766,9 @@ async function loadContainers(): Promise<void> {
   }
 }
 
-function openCreate(): void {
+function openCreate(groupId: string | null = null): void {
   editingTag.value = null;
+  createInitialGroupId.value = groupId;
   modalError.value = '';
   modalOpen.value = true;
   void loadContainers();
@@ -764,6 +777,7 @@ function openCreate(): void {
 function openEdit(tag: Tag): void {
   expandSection(tag.groupId);
   editingTag.value = tag;
+  createInitialGroupId.value = null;
   modalError.value = '';
   modalOpen.value = true;
   void loadContainers();
@@ -775,6 +789,7 @@ function closeModal(): void {
   }
   modalOpen.value = false;
   editingTag.value = null;
+  createInitialGroupId.value = null;
   modalError.value = '';
 }
 

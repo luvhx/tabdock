@@ -4322,31 +4322,6 @@ body.is-tag-dragging {
   overflow-wrap: anywhere;
 }
 
-.theme-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-2);
-}
-
-.theme-preview-label {
-  color: var(--muted-2);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.theme-preview-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
 /* Collapsible sidebar rail */
 @media (min-width: 981px) {
   .display-shell.sidebar-collapsed {

@@ -206,21 +206,6 @@
             <p class="branding-hint">站点名称和 Logo 全站共享，登录页也会同步显示；留空会用默认值。</p>
           </section>
 
-          <div class="theme-preview">
-            <span class="theme-preview-label">实时预览</span>
-            <div class="theme-preview-row">
-              <button type="button" class="btn btn-primary btn-sm" tabindex="-1">主按钮</button>
-              <span class="source-chip is-online">
-                <span class="source-chip-dot" aria-hidden="true"></span>
-                1Panel 实时
-              </span>
-              <span class="status-dot up">
-                <span class="status-dot-core" aria-hidden="true"></span>
-                <span class="status-dot-label">运行正常</span>
-              </span>
-            </div>
-          </div>
-
         </div>
 
         <footer class="modal-footer">

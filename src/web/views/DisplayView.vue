@@ -174,11 +174,23 @@
       @close="closeFloatingWindow(item.window.id)"
     />
   </Teleport>
+
+  <TagFormModal
+    :open="editModalOpen"
+    :editing="editTag"
+    :groups="groups"
+    :containers="editContainers"
+    :containers-loading="editContainersLoading"
+    :containers-error="editContainersError"
+    :saving="editSaving"
+    :server-error="editError"
+    @close="closeTagEdit"
+    @save="saveTagEdit"
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import {
   AlertTriangle,
   ExternalLink,
@@ -197,9 +209,11 @@ import type {
   BootstrapResponse,
   ContainerSourceSnapshot,
   LineMode,
+  OnePanelContainerOption,
   StatusResponse,
   SystemSnapshot,
   Tag,
+  TagInput,
   TagMenuAction,
   TagStatus,
 } from '../types';
@@ -209,6 +223,7 @@ import Sidebar from '../components/Sidebar.vue';
 import StatusDot from '../components/StatusDot.vue';
 import TagFrame from '../components/TagFrame.vue';
 import FloatingTagWindow from '../components/FloatingTagWindow.vue';
+import TagFormModal from '../components/TagFormModal.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
@@ -252,7 +267,13 @@ let resizeStartX = 0;
 let resizeStartWidth = DEFAULT_SIDEBAR_WIDTH;
 let statusTimer: number | undefined;
 const { branding, setBranding } = useBranding();
-const router = useRouter();
+const editTag = ref<Tag | null>(null);
+const editModalOpen = ref(false);
+const editSaving = ref(false);
+const editError = ref('');
+const editContainers = ref<OnePanelContainerOption[]>([]);
+const editContainersLoading = ref(false);
+const editContainersError = ref<string | null>(null);
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
 const groups = computed(() => bootstrap.value?.groups ?? []);
@@ -591,8 +612,59 @@ function handleTagMenuAction(action: TagMenuAction, tag: Tag): void {
   } else if (action === 'copy-link') {
     void copyTagLink(tag);
   } else if (action === 'edit') {
-    mobileOpen.value = false;
-    void router.push({ path: '/admin', query: { edit: tag.id } });
+    openTagEdit(tag);
+  }
+}
+
+async function loadEditContainers(): Promise<void> {
+  editContainersLoading.value = true;
+  try {
+    const response = await api.getContainers();
+    editContainers.value = response.containers;
+    editContainersError.value = response.ok ? null : response.error ?? '读取容器列表失败';
+  } catch (caught) {
+    editContainers.value = [];
+    editContainersError.value = errorMessage(caught);
+  } finally {
+    editContainersLoading.value = false;
+  }
+}
+
+function openTagEdit(tag: Tag): void {
+  editTag.value = tag;
+  editError.value = '';
+  editModalOpen.value = true;
+  void loadEditContainers();
+}
+
+function closeTagEdit(): void {
+  if (editSaving.value) {
+    return;
+  }
+  editModalOpen.value = false;
+  editTag.value = null;
+  editError.value = '';
+}
+
+async function saveTagEdit(input: TagInput): Promise<void> {
+  if (editSaving.value || !editTag.value || !bootstrap.value) {
+    return;
+  }
+  editSaving.value = true;
+  editError.value = '';
+  try {
+    const updated = await api.updateTab(editTag.value.id, input);
+    bootstrap.value = {
+      ...bootstrap.value,
+      tabs: bootstrap.value.tabs.map((tag) => (tag.id === updated.id ? updated : tag)),
+    };
+    editModalOpen.value = false;
+    editTag.value = null;
+    await refreshStatus();
+  } catch (caught) {
+    editError.value = errorMessage(caught);
+  } finally {
+    editSaving.value = false;
   }
 }
 
