@@ -1267,7 +1267,7 @@ body.is-sidebar-resizing {
 .content {
   flex: 1;
   min-height: 0;
-  padding: 26px 30px 40px;
+  padding: 18px 24px 28px;
   overflow: auto;
 }
 
@@ -1296,7 +1296,7 @@ body.is-sidebar-resizing {
 .overview {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 14px;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
@@ -1311,7 +1311,7 @@ body.is-sidebar-resizing {
 
 .overview-title {
   color: var(--text);
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -1322,7 +1322,7 @@ body.is-sidebar-resizing {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 5px;
 }
 
 .updated-at {
@@ -1411,13 +1411,13 @@ body.is-sidebar-resizing {
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 10px;
 }
 
 .metric-card {
   position: relative;
   min-width: 0;
-  padding: 18px;
+  padding: 14px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1478,9 +1478,9 @@ body.is-sidebar-resizing {
 }
 
 .metric-value {
-  margin-top: 15px;
+  margin-top: 10px;
   color: var(--text);
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
@@ -1489,14 +1489,14 @@ body.is-sidebar-resizing {
 
 .metric-value--compact {
   overflow: hidden;
-  font-size: 20px;
+  font-size: 18px;
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .metric-value--text {
-  font-size: 24px;
+  font-size: 21px;
   letter-spacing: -0.02em;
 }
 
@@ -1506,8 +1506,8 @@ body.is-sidebar-resizing {
 }
 
 .progress {
-  height: 7px;
-  margin-top: 14px;
+  height: 6px;
+  margin-top: 10px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.1);
@@ -1535,7 +1535,7 @@ body.is-sidebar-resizing {
 }
 
 .metric-foot {
-  margin-top: 12px;
+  margin-top: 8px;
   overflow: hidden;
   color: var(--muted-2);
   font-size: 11px;
@@ -1545,7 +1545,7 @@ body.is-sidebar-resizing {
 }
 
 .metric-foot--spaced {
-  margin-top: 16px;
+  margin-top: 10px;
   white-space: normal;
 }
 
@@ -1560,8 +1560,8 @@ body.is-sidebar-resizing {
 .load-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 8px;
   color: var(--muted-2);
   font-size: 12px;
 }
@@ -1575,8 +1575,8 @@ body.is-sidebar-resizing {
 .network-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 16px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .network-stat {
@@ -1584,7 +1584,7 @@ body.is-sidebar-resizing {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 12px;
+  padding: 9px;
   border: 1px solid rgba(148, 163, 184, 0.08);
   border-radius: 14px;
   background: rgba(148, 163, 184, 0.045);
@@ -1592,7 +1592,7 @@ body.is-sidebar-resizing {
 
 .network-stat strong {
   color: var(--text);
-  font-size: 22px;
+  font-size: 19px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
@@ -1622,9 +1622,9 @@ body.is-sidebar-resizing {
 .disk-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-height: 220px;
-  margin-top: 14px;
+  gap: 8px;
+  max-height: 180px;
+  margin-top: 10px;
   padding-right: 4px;
   overflow: auto;
 }
@@ -1655,8 +1655,8 @@ body.is-sidebar-resizing {
 }
 
 .metric-empty {
-  margin-top: 16px;
-  padding: 18px;
+  margin-top: 10px;
+  padding: 12px;
   color: var(--muted-2);
   font-size: 12px;
   text-align: center;
@@ -1667,19 +1667,20 @@ body.is-sidebar-resizing {
 .shortcut-section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .shortcut-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 14px;
 }
 
 .shortcut-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -1739,16 +1740,16 @@ body.is-sidebar-resizing {
 
 .shortcut-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
 }
 
 .shortcut-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   width: 100%;
-  padding: 14px;
+  padding: 10px;
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -3538,8 +3539,16 @@ body.is-tag-dragging {
   background: var(--frame-bg);
 }
 
+.floating-window-focus-shield {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  cursor: pointer;
+}
+
 .floating-window-resize {
   position: absolute;
+  z-index: 5;
   right: 0;
   bottom: 0;
   width: 18px;
@@ -3549,6 +3558,49 @@ body.is-tag-dragging {
   background: transparent;
   cursor: nwse-resize;
   touch-action: none;
+}
+
+.topbar-minimized {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 360px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar-minimized::-webkit-scrollbar {
+  display: none;
+}
+
+.topbar-minimized-item {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  max-width: 140px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.topbar-minimized-item:hover {
+  color: var(--text);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.topbar-minimized-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .floating-window-resize::after {
@@ -4789,8 +4841,8 @@ body.is-tag-dragging {
 
 /* Status history */
 .status-history {
-  margin: 18px 0;
-  padding: 16px;
+  margin: 0;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--card-bg-soft);
@@ -4801,7 +4853,7 @@ body.is-tag-dragging {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .status-history-head h3 {
@@ -4820,11 +4872,11 @@ body.is-tag-dragging {
 .history-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .history-card {
-  padding: 12px;
+  padding: 9px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-2);
@@ -4851,8 +4903,8 @@ body.is-tag-dragging {
 .history-chart {
   display: block;
   width: 100%;
-  height: 34px;
-  margin: 7px 0 3px;
+  height: 28px;
+  margin: 5px 0 2px;
 }
 
 .history-card-foot {
@@ -5063,5 +5115,15 @@ body.is-tag-dragging {
 
   .history-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .topbar-minimized {
+    max-width: 150px;
+  }
+
+  .topbar-minimized-item span {
+    display: none;
   }
 }

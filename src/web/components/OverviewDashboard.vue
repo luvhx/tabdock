@@ -187,7 +187,7 @@
               @keydown="onTagKeydown($event, tag)"
               @dragstart.prevent
             >
-              <TagIcon :src="tag.iconUrl" :name="tag.name" :size="44" />
+              <TagIcon :src="tag.iconUrl" :name="tag.name" :size="38" />
               <span class="shortcut-copy">
                 <span class="shortcut-title-row">
                   <span class="shortcut-name">{{ tag.name }}</span>

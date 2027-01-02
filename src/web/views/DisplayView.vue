@@ -88,6 +88,25 @@
           <h1>总览</h1>
         </div>
 
+        <div
+          v-if="minimizedFloatingViews.length"
+          class="topbar-minimized"
+          aria-label="已最小化的悬浮窗口"
+        >
+          <button
+            v-for="item in minimizedFloatingViews"
+            :key="item.window.id"
+            type="button"
+            class="topbar-minimized-item"
+            :title="`恢复悬浮窗口：${item.tag.name}`"
+            :aria-label="`恢复悬浮窗口：${item.tag.name}`"
+            @click="restoreFloatingWindow(item.window.id)"
+          >
+            <TagIcon :src="item.tag.iconUrl" :name="item.tag.name" :size="16" />
+            <span>{{ item.tag.name }}</span>
+          </button>
+        </div>
+
         <div class="topbar-actions">
           <div v-if="selectedTab" class="topbar-tag-meta">
             <a
@@ -179,6 +198,7 @@
     <FloatingTagWindow
       v-for="item in floatingWindowViews"
       :key="item.window.id"
+      v-show="!item.window.minimized"
       :tag="item.tag"
       :line-mode="lineMode"
       :initial-x="item.window.x"
@@ -186,8 +206,10 @@
       :initial-width="item.window.width"
       :initial-height="item.window.height"
       :z-index="item.window.z"
+      :active="item.window.id === activeFloatingId"
       @focus="focusFloatingWindow(item.window.id)"
       @close="closeFloatingWindow(item.window.id)"
+      @minimize="minimizeFloatingWindow(item.window.id)"
     />
   </Teleport>
 
@@ -262,6 +284,7 @@ import StatusDot from '../components/StatusDot.vue';
 import TagFrame from '../components/TagFrame.vue';
 import FloatingTagWindow from '../components/FloatingTagWindow.vue';
 import TagFormModal from '../components/TagFormModal.vue';
+import TagIcon from '../components/TagIcon.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
@@ -286,6 +309,7 @@ interface FloatingWindowState {
   width: number;
   height: number;
   z: number;
+  minimized: boolean;
 }
 
 const floatingWindows = ref<FloatingWindowState[]>([]);
@@ -323,6 +347,7 @@ interface FloatingStoredState {
   width: number;
   height: number;
   z: number;
+  minimized?: boolean;
 }
 let topbarSwipeStart: { pointerId: number; x: number; y: number; source: HTMLElement } | null = null;
 
@@ -353,6 +378,18 @@ const floatingWindowViews = computed(() =>
       tag: tabs.value.find((tag) => tag.id === windowState.tagId),
     }))
     .filter((item): item is { window: FloatingWindowState; tag: Tag } => Boolean(item.tag)),
+);
+const activeFloatingId = computed(() => {
+  const visibleWindows = floatingWindows.value.filter((windowState) => !windowState.minimized);
+  if (!visibleWindows.length) {
+    return null;
+  }
+  return visibleWindows.reduce((top, windowState) =>
+    windowState.z > top.z ? windowState : top,
+  ).id;
+});
+const minimizedFloatingViews = computed(() =>
+  floatingWindowViews.value.filter((item) => item.window.minimized),
 );
 
 const statusMap = computed<Record<string, TagStatus>>(() =>
@@ -673,6 +710,7 @@ function restoreFloatingWindows(currentTabs: Tag[]): void {
       width,
       height,
       z: ++nextFloatingZIndex,
+      minimized: Boolean(item.minimized),
     });
   }
   if (restored.length) {
@@ -692,6 +730,7 @@ function saveFloatingWindows(): void {
       width: windowState.width,
       height: windowState.height,
       z: windowState.z,
+      minimized: windowState.minimized,
     }));
     window.localStorage.setItem(FLOATING_WINDOW_STORAGE_KEY, JSON.stringify(stored));
   } catch {
@@ -706,6 +745,7 @@ function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number })
   }
   const existing = floatingWindows.value.find((windowState) => windowState.tagId === tagId);
   if (existing) {
+    existing.minimized = false;
     focusFloatingWindow(existing.id);
     recordRecentTag(tagId);
     return;
@@ -731,6 +771,7 @@ function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number })
     width,
     height,
     z: ++nextFloatingZIndex,
+    minimized: false,
   };
   floatingWindows.value = [...floatingWindows.value, state];
   recordRecentTag(tagId);
@@ -753,6 +794,22 @@ function focusFloatingWindow(id: string): void {
 
 function closeFloatingWindow(id: string): void {
   floatingWindows.value = floatingWindows.value.filter((windowState) => windowState.id !== id);
+}
+
+function minimizeFloatingWindow(id: string): void {
+  const target = floatingWindows.value.find((windowState) => windowState.id === id);
+  if (target) {
+    target.minimized = true;
+  }
+}
+
+function restoreFloatingWindow(id: string): void {
+  const target = floatingWindows.value.find((windowState) => windowState.id === id);
+  if (!target) {
+    return;
+  }
+  target.minimized = false;
+  focusFloatingWindow(id);
 }
 
 function handlePaletteCommand(command: 'overview' | 'admin' | 'create' | 'refresh'): void {

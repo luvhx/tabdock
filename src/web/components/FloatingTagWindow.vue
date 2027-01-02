@@ -13,6 +13,15 @@
         <button
           type="button"
           class="floating-window-action"
+          title="最小化到顶栏"
+          aria-label="最小化悬浮窗"
+          @click="emit('minimize')"
+        >
+          <Minus :size="15" />
+        </button>
+        <button
+          type="button"
+          class="floating-window-action"
           title="刷新"
           aria-label="刷新悬浮窗"
           @click="reloadWindow"
@@ -47,6 +56,14 @@
         :reload-signal="windowReloadSignal"
         active
       />
+      <div
+        v-if="!active"
+        class="floating-window-focus-shield"
+        title="点击置顶窗口"
+        aria-hidden="true"
+        @pointerdown.stop
+        @click.stop="emit('focus')"
+      ></div>
     </div>
     <button
       type="button"
@@ -60,25 +77,30 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ExternalLink, RefreshCw, X } from '@lucide/vue';
+import { ExternalLink, Minus, RefreshCw, X } from '@lucide/vue';
 import type { LineMode, Tag } from '../types';
 import { currentTagUrl } from '../utils';
 import TagFrame from './TagFrame.vue';
 import TagIcon from './TagIcon.vue';
 
-const props = defineProps<{
-  tag: Tag;
-  lineMode: LineMode;
-  initialX: number;
-  initialY: number;
-  initialWidth: number;
-  initialHeight: number;
-  zIndex: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    tag: Tag;
+    lineMode: LineMode;
+    initialX: number;
+    initialY: number;
+    initialWidth: number;
+    initialHeight: number;
+    zIndex: number;
+    active?: boolean;
+  }>(),
+  { active: true },
+);
 
 const emit = defineEmits<{
   (event: 'focus'): void;
   (event: 'close'): void;
+  (event: 'minimize'): void;
 }>();
 
 const MARGIN = 8;
