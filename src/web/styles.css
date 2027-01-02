@@ -1671,10 +1671,9 @@ body.is-sidebar-resizing {
 }
 
 .shortcut-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  align-items: start;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .shortcut-group {
@@ -3571,6 +3570,10 @@ body.is-tag-dragging {
   scrollbar-width: none;
 }
 
+.topbar-minimized:empty {
+  display: none;
+}
+
 .topbar-minimized::-webkit-scrollbar {
   display: none;
 }
@@ -3601,6 +3604,34 @@ body.is-tag-dragging {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.minimized-chip-enter-active,
+.minimized-chip-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.minimized-chip-enter-from,
+.minimized-chip-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.86);
+}
+
+.floating-window-minimize-enter-active,
+.floating-window-minimize-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+  transform-origin: top center;
+}
+
+.floating-window-minimize-enter-from,
+.floating-window-minimize-leave-to {
+  opacity: 0;
+  transform: translateY(-28px) scale(0.94);
+  pointer-events: none;
 }
 
 .floating-window-resize::after {

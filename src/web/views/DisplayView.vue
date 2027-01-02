@@ -88,8 +88,9 @@
           <h1>总览</h1>
         </div>
 
-        <div
-          v-if="minimizedFloatingViews.length"
+        <TransitionGroup
+          name="minimized-chip"
+          tag="div"
           class="topbar-minimized"
           aria-label="已最小化的悬浮窗口"
         >
@@ -105,7 +106,7 @@
             <TagIcon :src="item.tag.iconUrl" :name="item.tag.name" :size="16" />
             <span>{{ item.tag.name }}</span>
           </button>
-        </div>
+        </TransitionGroup>
 
         <div class="topbar-actions">
           <div v-if="selectedTab" class="topbar-tag-meta">
@@ -195,22 +196,26 @@
   </div>
 
   <Teleport v-if="bootstrap" to="body">
-    <FloatingTagWindow
+    <Transition
       v-for="item in floatingWindowViews"
       :key="item.window.id"
-      v-show="!item.window.minimized"
-      :tag="item.tag"
-      :line-mode="lineMode"
-      :initial-x="item.window.x"
-      :initial-y="item.window.y"
-      :initial-width="item.window.width"
-      :initial-height="item.window.height"
-      :z-index="item.window.z"
-      :active="item.window.id === activeFloatingId"
-      @focus="focusFloatingWindow(item.window.id)"
-      @close="closeFloatingWindow(item.window.id)"
-      @minimize="minimizeFloatingWindow(item.window.id)"
-    />
+      name="floating-window-minimize"
+    >
+      <FloatingTagWindow
+        v-show="!item.window.minimized"
+        :tag="item.tag"
+        :line-mode="lineMode"
+        :initial-x="item.window.x"
+        :initial-y="item.window.y"
+        :initial-width="item.window.width"
+        :initial-height="item.window.height"
+        :z-index="item.window.z"
+        :active="item.window.id === activeFloatingId"
+        @focus="focusFloatingWindow(item.window.id)"
+        @close="closeFloatingWindow(item.window.id)"
+        @minimize="minimizeFloatingWindow(item.window.id)"
+      />
+    </Transition>
   </Teleport>
 
   <CommandPalette
