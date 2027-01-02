@@ -35,6 +35,7 @@ export interface Settings {
   backgroundUrl: string;
   panelTitle: string;
   logoUrl: string;
+  alertWebhookUrl: string;
 }
 
 export interface PanelData {

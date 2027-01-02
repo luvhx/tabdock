@@ -409,6 +409,41 @@ export class LocalIconStore {
     }
   }
 
+  list(): string[] {
+    try {
+      return fs
+        .readdirSync(this.directory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && isSafeFileName(entry.name))
+        .map((entry) => entry.name)
+        .sort();
+    } catch {
+      return [];
+    }
+  }
+
+  restore(fileName: string, buffer: Buffer): void {
+    if (!isSafeFileName(fileName) || buffer.length > MAX_ICON_BYTES) {
+      throw new Error(`无效的本地图标文件：${fileName}`);
+    }
+    const detected = detectIcon(buffer);
+    if (!detected) {
+      throw new Error(`本地图标内容无效：${fileName}`);
+    }
+    const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
+    const compatible =
+      detected.ext === extension ||
+      (detected.ext === 'jpg' && extension === 'jpeg') ||
+      (detected.ext === 'jpeg' && extension === 'jpg');
+    if (!compatible) {
+      throw new Error(`本地图标扩展名与内容不匹配：${fileName}`);
+    }
+    this.ensureDirectory();
+    const filePath = path.join(this.directory, fileName);
+    const tempPath = `${filePath}.${process.pid}.tmp`;
+    fs.writeFileSync(tempPath, buffer, { mode: 0o600 });
+    fs.renameSync(tempPath, filePath);
+  }
+
   removeUnreferenced(referenced: ReadonlySet<string>): string[] {
     let fileNames: string[] = [];
     try {

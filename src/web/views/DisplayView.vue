@@ -29,6 +29,7 @@
       :user="user"
       :mobile-open="mobileOpen"
       :collapsed="sidebarCollapsed"
+      :recent-tag-ids="recentTagIds"
       @select="selectTab"
       @create="openTagCreate"
       @menu-action="handleTagMenuAction"
@@ -53,7 +54,12 @@
     <div v-if="mobileOpen" class="sidebar-backdrop" aria-hidden="true" @click="mobileOpen = false"></div>
 
     <div class="display-main">
-      <header class="topbar">
+      <header
+        class="topbar"
+        @pointerdown="handleTopbarPointerDown"
+        @pointerup="handleTopbarPointerUp"
+        @pointercancel="handleTopbarPointerCancel"
+      >
         <button
           type="button"
           class="icon-button mobile-only"
@@ -96,6 +102,15 @@
             </a>
             <StatusDot :status="statusMap[selectedTab.id]" show-label />
           </div>
+          <button
+            type="button"
+            class="icon-button"
+            title="快速搜索（Ctrl+K）"
+            aria-label="快速搜索"
+            @click="commandPaletteOpen = true"
+          >
+            <Search :size="18" />
+          </button>
           <LineSwitch
             :model-value="lineMode"
             :disabled="lineSwitching"
@@ -176,6 +191,18 @@
     />
   </Teleport>
 
+  <CommandPalette
+    :open="commandPaletteOpen"
+    :tabs="tabs"
+    :groups="groups"
+    :recent-tag-ids="recentTagIds"
+    @close="commandPaletteOpen = false"
+    @open-tab="selectTab"
+    @float-tab="openFloatingWindow"
+    @edit-tab="handlePaletteEdit"
+    @command="handlePaletteCommand"
+  />
+
   <TagFormModal
     :open="editModalOpen"
     :editing="editTag"
@@ -192,6 +219,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import {
   AlertTriangle,
   ExternalLink,
@@ -200,12 +228,20 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Search,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
 import { useBranding } from '../branding';
 import { showToast } from '../toast';
-import { copyToClipboard, currentTagUrl } from '../utils';
+import {
+  loadRecentTagIds,
+  readLastTagId,
+  rememberRecentTag,
+  writeLastTagId,
+} from '../navigationState';
+import { persistFloatingWindows } from '../floatingPreferences';
+import { copyToClipboard, currentTagUrl, groupTags } from '../utils';
 import type {
   BootstrapResponse,
   ContainerSourceSnapshot,
@@ -219,6 +255,7 @@ import type {
   TagStatus,
 } from '../types';
 import LineSwitch from '../components/LineSwitch.vue';
+import CommandPalette from '../components/CommandPalette.vue';
 import OverviewDashboard from '../components/OverviewDashboard.vue';
 import Sidebar from '../components/Sidebar.vue';
 import StatusDot from '../components/StatusDot.vue';
@@ -228,10 +265,13 @@ import TagFormModal from '../components/TagFormModal.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 
 const bootstrap = ref<BootstrapResponse | null>(null);
+const router = useRouter();
 const status = ref<StatusResponse | null>(null);
 const selectedId = ref<string | null>(null);
 const loadedIds = ref<string[]>([]);
 const mobileOpen = ref(false);
+const commandPaletteOpen = ref(false);
+const recentTagIds = ref<string[]>(loadRecentTagIds());
 const statusRefreshing = ref(false);
 const lineSwitching = ref(false);
 const bootstrapError = ref('');
@@ -256,6 +296,7 @@ let nextFloatingZIndex = FLOATING_Z_BASE;
 const SIDEBAR_STORAGE_KEY = 'tabquay.sidebar.v1';
 const LEGACY_SIDEBAR_STORAGE_KEY = 'tabdock.sidebar.v1';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'tabquay.sidebar.width.v1';
+const FLOATING_WINDOW_STORAGE_KEY = 'tabquay.floatingWindows.v1';
 const DEFAULT_SIDEBAR_WIDTH = 232;
 const MIN_SIDEBAR_WIDTH = 196;
 const MAX_SIDEBAR_WIDTH = 320;
@@ -275,6 +316,15 @@ const editError = ref('');
 const editContainers = ref<OnePanelContainerOption[]>([]);
 const editContainersLoading = ref(false);
 const editContainersError = ref<string | null>(null);
+interface FloatingStoredState {
+  tagId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z: number;
+}
+let topbarSwipeStart: { pointerId: number; x: number; y: number; source: HTMLElement } | null = null;
 
 const tabs = computed<Tag[]>(() => bootstrap.value?.tabs ?? []);
 const groups = computed(() => bootstrap.value?.groups ?? []);
@@ -495,8 +545,19 @@ function syncSelectionFromUrl(): void {
     if (!loadedIds.value.includes(requestedId)) {
       loadedIds.value = [...loadedIds.value, requestedId];
     }
+    writeLastTagId(requestedId);
+    recordRecentTag(requestedId);
   } else {
-    selectedId.value = null;
+    const lastId = readLastTagId();
+    const hasFloat = Boolean(parseFloatFromUrl());
+    if (!hasFloat && lastId && tabs.value.some((tag) => tag.id === lastId)) {
+      selectedId.value = lastId;
+      if (!loadedIds.value.includes(lastId)) {
+        loadedIds.value = [...loadedIds.value, lastId];
+      }
+    } else {
+      selectedId.value = null;
+    }
   }
 }
 
@@ -532,11 +593,110 @@ function selectTab(id: string | null): void {
   if (selectedId.value !== previousId) {
     writeTabToUrl(selectedId.value);
   }
+  writeLastTagId(selectedId.value);
+  if (selectedId.value) {
+    recordRecentTag(selectedId.value);
+  }
   mobileOpen.value = false;
+}
+
+function recordRecentTag(id: string): void {
+  recentTagIds.value = rememberRecentTag(id, recentTagIds.value);
 }
 
 function clampFloatingCoordinate(value: number, max: number): number {
   return Math.min(Math.max(8, value), Math.max(8, max));
+}
+
+function readStoredFloatingWindows(): FloatingStoredState[] {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(FLOATING_WINDOW_STORAGE_KEY) ?? '[]',
+    ) as unknown;
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .filter((item): item is FloatingStoredState => {
+        if (!item || typeof item !== 'object') {
+          return false;
+        }
+        const candidate = item as Partial<FloatingStoredState>;
+        return (
+          typeof candidate.tagId === 'string' &&
+          typeof candidate.x === 'number' &&
+          Number.isFinite(candidate.x) &&
+          typeof candidate.y === 'number' &&
+          Number.isFinite(candidate.y) &&
+          typeof candidate.width === 'number' &&
+          Number.isFinite(candidate.width) &&
+          typeof candidate.height === 'number' &&
+          Number.isFinite(candidate.height) &&
+          typeof candidate.z === 'number' &&
+          Number.isFinite(candidate.z)
+        );
+      })
+      .slice(-MAX_FLOATING_WINDOWS);
+  } catch {
+    return [];
+  }
+}
+
+function restoreFloatingWindows(currentTabs: Tag[]): void {
+  if (!persistFloatingWindows.value) {
+    return;
+  }
+  const stored = readStoredFloatingWindows().sort((left, right) => left.z - right.z);
+  if (!stored.length) {
+    return;
+  }
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const restored: FloatingWindowState[] = [];
+  for (const item of stored) {
+    if (restored.length >= MAX_FLOATING_WINDOWS) {
+      break;
+    }
+    if (!currentTabs.some((tag) => tag.id === item.tagId)) {
+      continue;
+    }
+    if (restored.some((windowState) => windowState.tagId === item.tagId)) {
+      continue;
+    }
+    const width = Math.min(Math.max(280, item.width), Math.max(280, viewportWidth - 16));
+    const height = Math.min(Math.max(220, item.height), Math.max(220, viewportHeight - 16));
+    restored.push({
+      id: `floating-${++floatingWindowSequence}`,
+      tagId: item.tagId,
+      x: clampFloatingCoordinate(item.x, viewportWidth - width),
+      y: clampFloatingCoordinate(item.y, viewportHeight - height),
+      width,
+      height,
+      z: ++nextFloatingZIndex,
+    });
+  }
+  if (restored.length) {
+    floatingWindows.value = restored;
+  }
+}
+
+function saveFloatingWindows(): void {
+  if (!persistFloatingWindows.value) {
+    return;
+  }
+  try {
+    const stored: FloatingStoredState[] = floatingWindows.value.map((windowState) => ({
+      tagId: windowState.tagId,
+      x: windowState.x,
+      y: windowState.y,
+      width: windowState.width,
+      height: windowState.height,
+      z: windowState.z,
+    }));
+    window.localStorage.setItem(FLOATING_WINDOW_STORAGE_KEY, JSON.stringify(stored));
+  } catch {
+    // Persisting floating windows is best-effort.
+  }
 }
 
 function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number }): void {
@@ -547,6 +707,7 @@ function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number })
   const existing = floatingWindows.value.find((windowState) => windowState.tagId === tagId);
   if (existing) {
     focusFloatingWindow(existing.id);
+    recordRecentTag(tagId);
     return;
   }
   if (floatingWindows.value.length >= MAX_FLOATING_WINDOWS) {
@@ -572,6 +733,7 @@ function openFloatingWindow(tagId: string, dropPoint?: { x: number; y: number })
     z: ++nextFloatingZIndex,
   };
   floatingWindows.value = [...floatingWindows.value, state];
+  recordRecentTag(tagId);
 }
 
 function focusFloatingWindow(id: string): void {
@@ -591,6 +753,95 @@ function focusFloatingWindow(id: string): void {
 
 function closeFloatingWindow(id: string): void {
   floatingWindows.value = floatingWindows.value.filter((windowState) => windowState.id !== id);
+}
+
+function handlePaletteCommand(command: 'overview' | 'admin' | 'create' | 'refresh'): void {
+  if (command === 'overview') {
+    selectTab(null);
+  } else if (command === 'admin') {
+    void router.push('/admin');
+  } else if (command === 'create') {
+    openTagCreate();
+  } else if (command === 'refresh') {
+    refreshContextual();
+  }
+}
+
+function handlePaletteEdit(id: string): void {
+  const tag = tabs.value.find((item) => item.id === id);
+  if (tag) {
+    openTagEdit(tag);
+  }
+}
+
+function orderedNavigationTabs(): Tag[] {
+  return groupTags(tabs.value, groups.value).flatMap((group) => group.tags);
+}
+
+function handleTopbarPointerDown(event: PointerEvent): void {
+  if (event.pointerType === 'mouse' || event.isPrimary === false) {
+    return;
+  }
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('button, a, input, select, textarea')) {
+    return;
+  }
+  const source = event.currentTarget as HTMLElement;
+  topbarSwipeStart = {
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    source,
+  };
+  try {
+    source.setPointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture is best-effort; pointerup still bubbles on the topbar.
+  }
+}
+
+function handleTopbarPointerUp(event: PointerEvent): void {
+  const start = topbarSwipeStart;
+  if (!start || start.pointerId !== event.pointerId) {
+    return;
+  }
+  topbarSwipeStart = null;
+  try {
+    if (start.source.hasPointerCapture(event.pointerId)) {
+      start.source.releasePointerCapture(event.pointerId);
+    }
+  } catch {
+    // Ignore pointer capture cleanup failures.
+  }
+  if (!selectedTab.value) {
+    return;
+  }
+  const dx = event.clientX - start.x;
+  const dy = event.clientY - start.y;
+  if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) {
+    return;
+  }
+  const ordered = orderedNavigationTabs();
+  const index = ordered.findIndex((tag) => tag.id === selectedTab.value?.id);
+  if (index < 0) {
+    return;
+  }
+  const next = index + (dx < 0 ? 1 : -1);
+  if (next < 0 || next >= ordered.length) {
+    return;
+  }
+  selectTab(ordered[next]!.id);
+}
+
+function handleTopbarPointerCancel(): void {
+  topbarSwipeStart = null;
+}
+
+function handleGlobalKeydown(event: KeyboardEvent): void {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    commandPaletteOpen.value = !commandPaletteOpen.value;
+  }
 }
 
 function openExternalTag(tag: Tag): void {
@@ -727,6 +978,7 @@ async function initialize(): Promise<void> {
     bootstrap.value = response;
     setBranding({ panelTitle: response.panelTitle, logoUrl: response.logoUrl });
     void syncServerBackground(response.settings.backgroundUrl);
+    restoreFloatingWindows(response.tabs);
     document.title = `${response.panelTitle} · 总览`;
     syncSelectionFromUrl();
     const floatId = parseFloatFromUrl();
@@ -801,6 +1053,28 @@ function handleVisibilityChange(): void {
 }
 
 watch(
+  floatingWindows,
+  () => {
+    if (persistFloatingWindows.value) {
+      saveFloatingWindows();
+    }
+  },
+  { deep: true },
+);
+
+watch(persistFloatingWindows, (enabled) => {
+  if (enabled) {
+    saveFloatingWindows();
+  } else {
+    try {
+      window.localStorage.removeItem(FLOATING_WINDOW_STORAGE_KEY);
+    } catch {
+      // Ignore unavailable local storage.
+    }
+  }
+});
+
+watch(
   [() => branding.panelTitle, selectedTab],
   ([title, tag]) => {
     const panelTitleValue = title;
@@ -812,6 +1086,7 @@ watch(
 onMounted(() => {
   void initialize();
   window.addEventListener('popstate', handlePopState);
+  window.addEventListener('keydown', handleGlobalKeydown);
   document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
@@ -820,6 +1095,7 @@ onBeforeUnmount(() => {
     window.clearInterval(statusTimer);
   }
   window.removeEventListener('popstate', handlePopState);
+  window.removeEventListener('keydown', handleGlobalKeydown);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   finishSidebarResize(true);
 });

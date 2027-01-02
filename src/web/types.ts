@@ -47,6 +47,7 @@ export interface Settings {
   backgroundUrl: string;
   panelTitle: string;
   logoUrl: string;
+  alertWebhookUrl: string;
 }
 
 export interface BackgroundSettingResponse {
@@ -212,4 +213,31 @@ export interface ContainerOptionsResponse {
   error: string | null;
   updatedAt: string | null;
   containers: OnePanelContainerOption[];
+}
+
+export interface BackupBundle {
+  format: 'tabquay-backup';
+  version: 1;
+  exportedAt: string;
+  data: {
+    version: 2;
+    settings: Settings;
+    groups: Group[];
+    tabs: Tag[];
+  };
+  icons: Record<string, string>;
+}
+
+export interface StatusHistorySample {
+  at: number;
+  cpuPercent: number;
+  memoryUsedPercent: number;
+  load1: number;
+}
+
+export interface StatusHistoryResponse {
+  samples: StatusHistorySample[];
+  generatedAt: string;
+  retentionHours: number;
+  intervalSeconds: number;
 }

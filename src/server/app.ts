@@ -7,6 +7,8 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import type { z } from 'zod';
 import type { AppEnv } from './env.js';
+import type { AuthStore } from './auth.js';
+import type { StatusHistory } from './history.js';
 import {
   getDashboardIcon,
   getIconifyIcon,
@@ -22,7 +24,11 @@ import type { ConfigStore } from './store.js';
 import { resolveTagUrl, type StatusService } from './status.js';
 import {
   backgroundUpdateSchema,
+  alertUpdateSchema,
+  backupBundleSchema,
+  batchTagActionSchema,
   brandingUpdateSchema,
+  changePasswordSchema,
   groupInputSchema,
   groupReorderSchema,
   lineModeUpdateSchema,
@@ -42,6 +48,8 @@ interface AppDependencies {
   env: AppEnv;
   store: ConfigStore;
   status: StatusService;
+  auth: AuthStore;
+  history: StatusHistory;
 }
 
 export class HttpError extends Error {
@@ -125,7 +133,7 @@ function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
 }
 
 export function createApp(deps: AppDependencies): express.Express {
-  const { env, store, status } = deps;
+  const { env, store, status, auth, history } = deps;
   const localIcons = new LocalIconStore(path.join(env.dataDir, 'icons'));
   const frameCheckCache = new Map<
     string,
@@ -174,7 +182,11 @@ export function createApp(deps: AppDependencies): express.Express {
       return false;
     }
     const age = Date.now() - issuedAt;
-    return age >= 0 && age < SESSION_TTL_MS;
+    return (
+      age >= 0 &&
+      age < SESSION_TTL_MS &&
+      session.authVersion === auth.sessionVersion
+    );
   };
 
   app.disable('x-powered-by');
@@ -230,7 +242,15 @@ export function createApp(deps: AppDependencies): express.Express {
     next();
   });
 
-  app.use(express.json({ limit: '256kb', strict: true }));
+  const jsonBody = express.json({ limit: '256kb', strict: true });
+  const restoreJsonBody = express.json({ limit: '32mb', strict: true });
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && req.path === '/api/admin/backup/restore') {
+      next();
+      return;
+    }
+    jsonBody(req, res, next);
+  });
 
   app.use('/assets', express.static(path.join(webDistDir, 'assets'), {
     maxAge: '1y',
@@ -377,7 +397,7 @@ export function createApp(deps: AppDependencies): express.Express {
     route((req, res) => {
       const credentials = parseOrThrow(loginSchema, req.body, '登录信息');
       const usernameOk = constantTimeEqual(credentials.username, env.username);
-      const passwordOk = constantTimeEqual(credentials.password, env.password);
+      const passwordOk = auth.verifyPassword(credentials.password);
 
       if (!usernameOk || !passwordOk) {
         res.status(401).json({ error: '用户名或密码错误' });
@@ -390,6 +410,7 @@ export function createApp(deps: AppDependencies): express.Express {
       req.session.user = env.username;
       req.session.csrfToken = newCsrfToken();
       req.session.issuedAt = Date.now();
+      req.session.authVersion = auth.sessionVersion;
 
       const response: AuthResponse = {
         user: env.username,
@@ -445,6 +466,38 @@ export function createApp(deps: AppDependencies): express.Express {
   app.post(
     '/api/auth/logout',
     route((req, res) => {
+      req.session = null;
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/auth/password',
+    route((req, res) => {
+      const input = parseOrThrow(changePasswordSchema, req.body, '密码设置');
+      if (!auth.verifyPassword(input.currentPassword)) {
+        throw new HttpError(400, '当前密码不正确');
+      }
+      if (input.newPassword === input.currentPassword) {
+        throw new HttpError(400, '新密码不能与当前密码相同');
+      }
+      const sessionVersion = auth.setPassword(input.newPassword);
+      if (req.session) {
+        req.session.authVersion = sessionVersion;
+        req.session.csrfToken = newCsrfToken();
+      }
+      res.json({
+        ok: true,
+        user: env.username,
+        csrfToken: req.session?.csrfToken as string,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/auth/logout-all',
+    route((req, res) => {
+      auth.invalidateSessions();
       req.session = null;
       res.json({ ok: true });
     }),
@@ -509,6 +562,18 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/status',
     route((_req, res) => {
       res.json(status.getStatus());
+    }),
+  );
+
+  app.get(
+    '/api/status/history',
+    route((_req, res) => {
+      res.json({
+        samples: history.getSamples(),
+        generatedAt: new Date().toISOString(),
+        retentionHours: 24,
+        intervalSeconds: 60,
+      });
     }),
   );
 
@@ -645,6 +710,64 @@ export function createApp(deps: AppDependencies): express.Express {
     }),
   );
 
+  app.get(
+    '/api/admin/backup',
+    route((_req, res) => {
+      const icons: Record<string, string> = {};
+      for (const fileName of localIcons.list()) {
+        const icon = localIcons.read(fileName);
+        if (icon) {
+          icons[fileName] = icon.body.toString('base64');
+        }
+      }
+      res.json({
+        format: 'tabquay-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: store.getData(),
+        icons,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/backup/restore',
+    restoreJsonBody,
+    route((req, res) => {
+      const bundle = parseOrThrow(backupBundleSchema, req.body, '备份文件');
+      const groupIds = new Set(bundle.data.groups.map((group) => group.id));
+      for (const tag of bundle.data.tabs) {
+        if (tag.groupId && !groupIds.has(tag.groupId)) {
+          throw new HttpError(400, `备份文件无效：标签 ${tag.name} 引用了不存在的分组`);
+        }
+      }
+      const decodedIcons: Array<[string, Buffer]> = [];
+      let totalBytes = 0;
+      for (const [fileName, encoded] of Object.entries(bundle.icons)) {
+        if (decodedIcons.length >= 1000) {
+          throw new HttpError(400, '备份文件包含过多本地图标');
+        }
+        const buffer = Buffer.from(encoded, 'base64');
+        totalBytes += buffer.length;
+        if (totalBytes > 64 * 1024 * 1024) {
+          throw new HttpError(400, '备份文件中的本地图标总大小过大');
+        }
+        decodedIcons.push([fileName, buffer]);
+      }
+      try {
+        for (const [fileName, buffer] of decodedIcons) {
+          localIcons.restore(fileName, buffer);
+        }
+        store.replaceData(bundle.data);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '恢复备份失败');
+      }
+      status.handleConfigChanged();
+      localIcons.removeUnreferenced(referencedLocalIcons());
+      res.json({ ok: true });
+    }),
+  );
+
   app.patch(
     '/api/settings/line-mode',
     route((req, res) => {
@@ -670,6 +793,15 @@ export function createApp(deps: AppDependencies): express.Express {
       const input = parseOrThrow(brandingUpdateSchema, req.body, '站点标识设置');
       store.setBranding(input.panelTitle, input.logoUrl);
       res.json(effectiveBranding(env, store));
+    }),
+  );
+
+  app.patch(
+    '/api/settings/alerts',
+    route((req, res) => {
+      const input = parseOrThrow(alertUpdateSchema, req.body, '告警设置');
+      const settings = store.setAlertWebhook(input.alertWebhookUrl);
+      res.json({ alertWebhookUrl: settings.alertWebhookUrl });
     }),
   );
 
@@ -722,6 +854,29 @@ export function createApp(deps: AppDependencies): express.Express {
       status.handleConfigChanged();
       removeLocalIconIfUnused(existing.iconUrl);
       res.status(204).end();
+    }),
+  );
+
+  app.post(
+    '/api/admin/tabs/batch',
+    route((req, res) => {
+      const input = parseOrThrow(batchTagActionSchema, req.body, '批量操作');
+      try {
+        if (input.action === 'delete') {
+          const removed = store.deleteTags(input.ids);
+          for (const tag of removed) {
+            removeLocalIconIfUnused(tag.iconUrl);
+          }
+        } else if (input.action === 'move') {
+          store.batchUpdateTags(input.ids, { groupId: input.groupId });
+        } else {
+          store.batchUpdateTags(input.ids, { statusMode: input.statusMode });
+        }
+        status.handleConfigChanged();
+        res.json({ tabs: store.getTabs() });
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '批量操作失败');
+      }
     }),
   );
 

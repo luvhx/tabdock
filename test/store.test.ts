@@ -162,6 +162,7 @@ describe('ConfigStore', () => {
       backgroundUrl: '',
       panelTitle: '',
       logoUrl: '',
+      alertWebhookUrl: '',
     });
     expect(fs.existsSync(path.join(directory, 'config.json'))).toBe(true);
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'config.json'), 'utf8')) as {
@@ -219,18 +220,21 @@ describe('ConfigStore', () => {
       backgroundUrl: '',
       panelTitle: '',
       logoUrl: '',
+      alertWebhookUrl: '',
     });
     expect(store.setBackgroundUrl('https://example.com/bg.jpg')).toEqual({
       lineMode: 'backup',
       backgroundUrl: 'https://example.com/bg.jpg',
       panelTitle: '',
       logoUrl: '',
+      alertWebhookUrl: '',
     });
     expect(store.setBranding('  TabQuay Lab  ', ' /logo.png ')).toEqual({
       lineMode: 'backup',
       backgroundUrl: 'https://example.com/bg.jpg',
       panelTitle: 'TabQuay Lab',
       logoUrl: '/logo.png',
+      alertWebhookUrl: '',
     });
     expect(store.deleteTag(second.id)).toBe(true);
     expect(store.deleteTag(second.id)).toBe(false);
@@ -315,6 +319,7 @@ describe('ConfigStore', () => {
       backgroundUrl: '',
       panelTitle: '',
       logoUrl: '',
+      alertWebhookUrl: '',
     });
   });
 
@@ -324,5 +329,57 @@ describe('ConfigStore', () => {
     expect(() => store.reorderTags(['unknown'])).toThrow();
     expect(() => store.reorderGroups(['unknown'])).toThrow();
     expect(() => store.reorderGroups([group.id, 'unknown'])).toThrow();
+  });
+
+  it('supports batch move, status changes and delete', () => {
+    const group = store.createGroup('家庭服务');
+    const first = store.createTag({ ...baseInput, name: 'One', statusMode: 'none' });
+    const second = store.createTag({ ...baseInput, name: 'Two', statusMode: 'none' });
+
+    const moved = store.batchUpdateTags([first.id, second.id], { groupId: group.id });
+    expect(moved.every((tag) => tag.groupId === group.id)).toBe(true);
+
+    const status = store.batchUpdateTags([first.id, second.id], { statusMode: 'http' });
+    expect(status.every((tag) => tag.statusMode === 'http' && tag.containers.length === 0)).toBe(true);
+
+    const removed = store.deleteTags([first.id, second.id]);
+    expect(removed.map((tag) => tag.name).sort()).toEqual(['One', 'Two']);
+    expect(store.getTabs()).toEqual([]);
+    expect(() => store.batchUpdateTags(['missing'], { statusMode: 'http' })).toThrow();
+  });
+
+  it('can replace all data and validates group references', () => {
+    const replacement = {
+      version: 2 as const,
+      settings: {
+        lineMode: 'primary' as const,
+        backgroundUrl: '',
+        panelTitle: '',
+        logoUrl: '',
+        alertWebhookUrl: '',
+      },
+      groups: [{ id: 'restored-group', name: '恢复分组' }],
+      tabs: [
+        {
+          id: 'restored-tag',
+          name: '恢复标签',
+          groupId: 'restored-group',
+          iconUrl: '',
+          urlPrimary: 'https://example.com',
+          urlBackup: '',
+          statusMode: 'none' as const,
+          containers: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+    expect(store.replaceData(replacement).tabs[0]?.name).toBe('恢复标签');
+    expect(() =>
+      store.replaceData({
+        ...replacement,
+        tabs: [{ ...replacement.tabs[0]!, groupId: 'missing-group' }],
+      }),
+    ).toThrow('不存在的分组');
   });
 });

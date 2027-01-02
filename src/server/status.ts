@@ -19,6 +19,7 @@ import type {
   TagStatus,
   TagStatusState,
 } from './types.js';
+import type { StatusHistory } from './history.js';
 
 const HOST_REFRESH_MS = 60_000;
 const HOST_RETRY_MS = 30_000;
@@ -33,6 +34,7 @@ export interface ProbeSummary {
 }
 
 export type ProbeFunction = (url: string) => Promise<ProbeSummary>;
+export type AlertEvent = 'tag_down' | 'tag_warning' | 'tag_recovered';
 
 export interface StatusServiceIntervals {
   system: number;
@@ -45,6 +47,7 @@ export interface StatusServiceOptions {
   store: ConfigStore;
   intervals: StatusServiceIntervals;
   probe?: ProbeFunction;
+  history?: StatusHistory;
 }
 
 interface ProbedTarget {
@@ -98,6 +101,25 @@ export function classifyHttpStatus(status: number): ProbeSummary {
     return { state: 'up', label: '可访问', detail: `HTTP ${status}` };
   }
   return { state: 'warn', label: '未知响应', detail: `HTTP ${status}` };
+}
+
+export function alertEventForTransition(
+  previous: TagStatusState,
+  current: TagStatusState,
+): AlertEvent | null {
+  if (previous === current) {
+    return null;
+  }
+  if (current === 'down') {
+    return 'tag_down';
+  }
+  if (current === 'warn') {
+    return 'tag_warning';
+  }
+  if (current === 'up' && (previous === 'down' || previous === 'warn')) {
+    return 'tag_recovered';
+  }
+  return null;
 }
 
 function describeErrorForProbe(error: unknown): string {
@@ -274,6 +296,7 @@ export class StatusService {
   private httpQueued = false;
   private httpGeneration = 0;
   private lastLogs = new Map<string, { at: number; message: string }>();
+  private alertStates = new Map<string, { state: TagStatusState; mode: Tag['statusMode'] }>();
 
   constructor(private readonly options: StatusServiceOptions) {
     const configured = options.client.configured;
@@ -514,6 +537,7 @@ export class StatusService {
         host: this.host,
         metrics,
       };
+      this.options.history?.record(metrics, now);
       this.lastRaw = { data: current, at: now };
     } finally {
       this.refreshingSystem = false;
@@ -630,6 +654,7 @@ export class StatusService {
       };
       this.logThrottled('containers', `1Panel 容器状态获取失败：${message}`);
     } finally {
+      this.evaluateAlerts();
       this.refreshingContainers = false;
     }
   }
@@ -668,6 +693,7 @@ export class StatusService {
         }
 
         this.httpStatuses = new Map(entries);
+        this.evaluateAlerts();
       } while (this.httpQueued && !this.stopped);
     } finally {
       this.httpRunning = false;
@@ -717,5 +743,69 @@ export class StatusService {
     const workerCount = Math.min(PROBE_CONCURRENCY, targets.length);
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
     return results;
+  }
+
+  private evaluateAlerts(): void {
+    const data = this.options.store.getData();
+    const webhookUrl = data.settings.alertWebhookUrl.trim();
+    const statuses = this.getStatus().tags;
+    const nextStates = new Map<string, { state: TagStatusState; mode: Tag['statusMode'] }>();
+
+    for (const tagStatus of statuses) {
+      const current = { state: tagStatus.state, mode: tagStatus.mode };
+      nextStates.set(tagStatus.id, current);
+      if (!webhookUrl) {
+        continue;
+      }
+      const previous = this.alertStates.get(tagStatus.id);
+      if (!previous || previous.mode !== current.mode) {
+        continue;
+      }
+      const event = alertEventForTransition(previous.state, current.state);
+      if (!event) {
+        continue;
+      }
+      const tag = data.tabs.find((item) => item.id === tagStatus.id);
+      if (!tag) {
+        continue;
+      }
+      void this.sendWebhook(webhookUrl, {
+        event,
+        at: new Date().toISOString(),
+        panelTitle: data.settings.panelTitle || 'TabQuay',
+        tag: {
+          id: tag.id,
+          name: tag.name,
+          statusMode: tagStatus.mode,
+          state: tagStatus.state,
+          label: tagStatus.label,
+          detail: tagStatus.detail,
+          url: tagStatus.url,
+          checkedAt: tagStatus.checkedAt,
+        },
+      });
+    }
+
+    this.alertStates = nextStates;
+  }
+
+  private async sendWebhook(url: string, payload: unknown): Promise<void> {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'TabQuay/2.0',
+        },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) {
+        this.logThrottled('webhook', `状态告警 Webhook 返回 HTTP ${response.status}`);
+      }
+    } catch (error) {
+      this.logThrottled('webhook', `状态告警 Webhook 发送失败：${errorMessage(error)}`);
+    }
   }
 }

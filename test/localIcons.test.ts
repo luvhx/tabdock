@@ -67,6 +67,16 @@ describe('LocalIconStore', () => {
     expect(store.read(secondFile!)).toBeNull();
   });
 
+  it('restores valid icon files and rejects mismatched or unsafe files', () => {
+    const fileName = 'restored--12345678.svg';
+    store.restore(fileName, Buffer.from(safeSvg));
+    expect(store.read(fileName)?.body.toString('utf8')).toContain('<svg');
+    expect(store.list()).toContain(fileName);
+    expect(() => store.restore('../config.json', Buffer.from(safeSvg))).toThrow();
+    expect(() => store.restore('restored--12345678.png', Buffer.from(safeSvg))).toThrow();
+    expect(() => store.restore('restored--12345678.svg', Buffer.from('not an image'))).toThrow();
+  });
+
   it('extracts an icon from a tag page with a relative icon link', async () => {
     const server = http.createServer((request, response) => {
       if (request.url === '/page') {

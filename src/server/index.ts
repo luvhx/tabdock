@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createApp } from './app.js';
+import { AuthStore } from './auth.js';
+import { StatusHistory } from './history.js';
 import { loadEnv } from './env.js';
 import { OnePanelClient } from './onepanel.js';
 import { StatusService } from './status.js';
@@ -9,17 +11,20 @@ import { ConfigStore } from './store.js';
 function main(): void {
   const env = loadEnv();
   const store = new ConfigStore(env.configFile);
+  const auth = new AuthStore(path.join(env.dataDir, 'auth.json'), env.password);
+  const history = new StatusHistory(path.join(env.dataDir, 'status-history.json'));
   const client = new OnePanelClient(env.onepanel);
   const status = new StatusService({
     client,
     store,
+    history,
     intervals: {
       system: env.systemPollMs,
       containers: env.containerPollMs,
       http: env.httpPollMs,
     },
   });
-  const app = createApp({ env, store, status });
+  const app = createApp({ env, store, status, auth, history });
   const indexFile = path.join(env.webDistDir, 'index.html');
 
   if (!fs.existsSync(indexFile)) {

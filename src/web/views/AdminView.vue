@@ -48,10 +48,21 @@
           <div>
             <h1>标签管理</h1>
           </div>
-          <button type="button" class="btn btn-primary" @click="openCreate()">
-            <Plus :size="17" />
-            添加标签
-          </button>
+          <div class="admin-heading-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :class="{ 'is-active': selectionMode }"
+              @click="toggleSelectionMode"
+            >
+              <ListChecks :size="17" />
+              {{ selectionMode ? '退出多选' : '批量管理' }}
+            </button>
+            <button type="button" class="btn btn-primary" @click="openCreate()">
+              <Plus :size="17" />
+              添加标签
+            </button>
+          </div>
         </div>
 
         <div v-if="pageError" class="notice notice-danger" role="alert">
@@ -60,6 +71,50 @@
             <strong>操作失败</strong>
             <span>{{ pageError }}</span>
           </div>
+        </div>
+
+        <div v-if="selectionMode" class="admin-bulk-bar" aria-label="批量操作">
+          <label class="admin-bulk-check">
+            <input type="checkbox" :checked="allSelected" :disabled="bulkBusy" @change="toggleSelectAll" />
+            全选
+          </label>
+          <span class="admin-bulk-count">已选择 {{ selectedTagIds.length }} 个标签</span>
+          <select v-model="bulkGroupId" class="admin-bulk-group" aria-label="批量移动到分组" :disabled="bulkBusy">
+            <option value="">未分组</option>
+            <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
+          </select>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="!selectedTagIds.length || bulkBusy"
+            @click="bulkMove"
+          >
+            移动分组
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="!selectedTagIds.length || bulkBusy"
+            @click="bulkSetStatus('http')"
+          >
+            设为 HTTP 探测
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="!selectedTagIds.length || bulkBusy"
+            @click="bulkSetStatus('none')"
+          >
+            关闭状态监测
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger btn-sm"
+            :disabled="!selectedTagIds.length || bulkBusy"
+            @click="bulkDelete"
+          >
+            删除
+          </button>
         </div>
 
         <section class="admin-source-panel" aria-label="数据源状态">
@@ -250,6 +305,8 @@
                   :class="{
                     'is-dragging': draggingTagId === tag.id,
                     'is-drop-target': overTagId === tag.id && draggingTagId !== tag.id,
+                    'is-selectable': selectionMode,
+                    'is-selected': selectedTagIds.includes(tag.id),
                   }"
                   :data-tag-sort-id="tag.id"
                   @contextmenu="onAdminTagContextMenu($event, tag)"
@@ -257,13 +314,22 @@
                   @keydown="onAdminTagKeydown($event, tag)"
                   @dragstart.prevent
                 >
+                  <label v-if="selectionMode" class="admin-check" @click.stop @pointerdown.stop>
+                    <input
+                      type="checkbox"
+                      :checked="selectedTagIds.includes(tag.id)"
+                      :aria-label="`选择 ${tag.name}`"
+                      :disabled="bulkBusy"
+                      @change="toggleTagSelection(tag.id)"
+                    />
+                  </label>
                   <div class="admin-order">
                     <button
                       type="button"
                       class="icon-button drag-handle"
                       title="拖拽排序；聚焦后可用上下方向键移动"
                       :aria-label="`拖拽排序：${tag.name}`"
-                      :disabled="orderBusy || groupBusy"
+                      :disabled="orderBusy || groupBusy || selectionMode"
                       @pointerdown="beginTagDrag($event, tagIndex)"
                       @keydown="handleTagSortKeydown($event, tagIndex)"
                     >
@@ -335,6 +401,91 @@
             添加标签
           </button>
         </div>
+
+        <section class="admin-settings-grid" aria-label="系统设置">
+          <article class="admin-setting-card">
+            <div class="admin-setting-head">
+              <h2>备份与恢复</h2>
+            </div>
+            <p>导出标签、分组、外观设置和本地图标；恢复会覆盖当前配置和本地图标。</p>
+            <div class="admin-setting-actions">
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="backupBusy" @click="exportBackup">
+                <Download :size="15" />
+                导出备份
+              </button>
+              <label class="btn btn-secondary btn-sm" :class="{ 'is-disabled': backupBusy }">
+                <Upload :size="15" />
+                导入备份
+                <input
+                  class="sr-only"
+                  type="file"
+                  accept=".json,application/json"
+                  :disabled="backupBusy"
+                  @change="importBackup"
+                />
+              </label>
+            </div>
+            <p v-if="backupError" class="form-error" role="alert">{{ backupError }}</p>
+          </article>
+
+          <article class="admin-setting-card">
+            <div class="admin-setting-head">
+              <h2>状态告警</h2>
+            </div>
+            <p>标签状态进入异常或从异常恢复时，向 Webhook 发送 JSON 事件。</p>
+            <form class="admin-setting-form" @submit.prevent="saveAlertWebhook">
+              <input
+                v-model="alertWebhookInput"
+                type="url"
+                placeholder="https://example.com/webhook"
+                aria-label="状态告警 Webhook URL"
+                :disabled="alertSaving"
+              />
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="alertSaving">
+                保存
+              </button>
+            </form>
+            <p v-if="alertError" class="form-error" role="alert">{{ alertError }}</p>
+          </article>
+
+          <article class="admin-setting-card">
+            <div class="admin-setting-head">
+              <h2>登录与安全</h2>
+            </div>
+            <p>修改密码后其他设备上的登录会话会立即失效；退出所有会话会让包括当前设备在内的所有设备下线。</p>
+            <form class="admin-password-form" @submit.prevent="changePassword">
+              <input
+                v-model="currentPassword"
+                type="password"
+                autocomplete="current-password"
+                placeholder="当前密码"
+                aria-label="当前密码"
+                :disabled="passwordSaving"
+              />
+              <input
+                v-model="newPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="新密码（至少 8 位）"
+                aria-label="新密码"
+                :disabled="passwordSaving"
+              />
+              <input
+                v-model="confirmPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="确认新密码"
+                aria-label="确认新密码"
+                :disabled="passwordSaving"
+              />
+              <button type="submit" class="btn btn-primary btn-sm" :disabled="passwordSaving">修改密码</button>
+            </form>
+            <p v-if="passwordError" class="form-error" role="alert">{{ passwordError }}</p>
+            <button type="button" class="btn btn-danger btn-sm" :disabled="passwordSaving" @click="logoutAll">
+              退出所有会话
+            </button>
+          </article>
+        </section>
       </template>
     </main>
 
@@ -374,8 +525,10 @@ import {
   Check,
   ChevronRight,
   Copy,
+  Download,
   ExternalLink,
   GripVertical,
+  ListChecks,
   Loader2,
   LogOut,
   Pencil,
@@ -383,6 +536,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Upload,
   UserRound,
   X,
 } from '@lucide/vue';
@@ -391,6 +545,7 @@ import { syncServerBackground } from '../backgroundSync';
 import { useBranding } from '../branding';
 import { showToast } from '../toast';
 import type {
+  BackupBundle,
   BootstrapResponse,
   ContextMenuItem,
   ContainerOptionsResponse,
@@ -441,6 +596,20 @@ const groupListRef = ref<HTMLElement | null>(null);
 const newGroupName = ref('');
 const editingGroupId = ref<string | null>(null);
 const editingGroupName = ref('');
+const selectionMode = ref(false);
+const selectedTagIds = ref<string[]>([]);
+const bulkGroupId = ref('');
+const bulkBusy = ref(false);
+const backupBusy = ref(false);
+const backupError = ref('');
+const alertWebhookInput = ref('');
+const alertSaving = ref(false);
+const alertError = ref('');
+const currentPassword = ref('');
+const newPassword = ref('');
+const confirmPassword = ref('');
+const passwordSaving = ref(false);
+const passwordError = ref('');
 let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
@@ -495,6 +664,9 @@ const {
 const adminLineMode = computed<LineMode>(
   () => status.value?.lineMode ?? bootstrap.value?.settings.lineMode ?? 'primary',
 );
+const allSelected = computed(
+  () => tabs.value.length > 0 && selectedTagIds.value.length === tabs.value.length,
+);
 
 function onAdminTagContextMenu(event: MouseEvent, tag: Tag): void {
   onAdminTagContextMenuRaw(event, tag);
@@ -530,6 +702,23 @@ function handleAdminTagMenuSelect(action: TagMenuAction): void {
   } else if (action === 'delete') {
     void deleteTag(tag);
   }
+}
+
+function toggleSelectionMode(): void {
+  selectionMode.value = !selectionMode.value;
+  if (!selectionMode.value) {
+    selectedTagIds.value = [];
+  }
+}
+
+function toggleTagSelection(id: string): void {
+  selectedTagIds.value = selectedTagIds.value.includes(id)
+    ? selectedTagIds.value.filter((item) => item !== id)
+    : [...selectedTagIds.value, id];
+}
+
+function toggleSelectAll(): void {
+  selectedTagIds.value = allSelected.value ? [] : tabs.value.map((tag) => tag.id);
 }
 const groupSortDisabled = computed(
   () => orderBusy.value || groupBusy.value || editingGroupId.value !== null,
@@ -708,6 +897,7 @@ async function loadInitial(): Promise<void> {
   try {
     const response = await api.getBootstrap();
     bootstrap.value = response;
+    alertWebhookInput.value = response.settings.alertWebhookUrl ?? '';
     setBranding({ panelTitle: response.panelTitle, logoUrl: response.logoUrl });
     void syncServerBackground(response.settings.backgroundUrl);
     document.title = `标签管理 · ${response.panelTitle}`;
@@ -840,9 +1030,186 @@ async function deleteTag(tag: Tag): Promise<void> {
         tabs: bootstrap.value.tabs.filter((item) => item.id !== tag.id),
       };
     }
+    selectedTagIds.value = selectedTagIds.value.filter((id) => id !== tag.id);
     await refreshStatus();
   } catch (caught) {
     pageError.value = errorMessage(caught);
+  }
+}
+
+async function applyBulkTabs(
+  payload:
+    | { action: 'move'; ids: string[]; groupId: string | null }
+    | { action: 'delete'; ids: string[] }
+    | { action: 'set-status'; ids: string[]; statusMode: 'none' | 'http' },
+): Promise<void> {
+  if (bulkBusy.value || !bootstrap.value || !payload.ids.length) {
+    return;
+  }
+  bulkBusy.value = true;
+  pageError.value = '';
+  try {
+    const response = await api.batchTabs(payload);
+    bootstrap.value = { ...bootstrap.value, tabs: response.tabs };
+    selectedTagIds.value = [];
+    await refreshStatus();
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
+  } finally {
+    bulkBusy.value = false;
+  }
+}
+
+function bulkMove(): void {
+  if (!selectedTagIds.value.length) {
+    return;
+  }
+  const groupId = bulkGroupId.value || null;
+  const groupName = groupId
+    ? groups.value.find((group) => group.id === groupId)?.name ?? '未知分组'
+    : '未分组';
+  if (!window.confirm(`将 ${selectedTagIds.value.length} 个标签移动到“${groupName}”？`)) {
+    return;
+  }
+  void applyBulkTabs({ action: 'move', ids: [...selectedTagIds.value], groupId });
+}
+
+function bulkSetStatus(statusMode: 'none' | 'http'): void {
+  if (!selectedTagIds.value.length) {
+    return;
+  }
+  const label = statusMode === 'http' ? '设为 HTTP 探测' : '关闭状态监测';
+  if (!window.confirm(`确定对 ${selectedTagIds.value.length} 个标签执行“${label}”吗？`)) {
+    return;
+  }
+  void applyBulkTabs({ action: 'set-status', ids: [...selectedTagIds.value], statusMode });
+}
+
+function bulkDelete(): void {
+  if (!selectedTagIds.value.length) {
+    return;
+  }
+  if (
+    !window.confirm(`确定删除选中的 ${selectedTagIds.value.length} 个标签吗？该操作不可撤销。`)
+  ) {
+    return;
+  }
+  void applyBulkTabs({ action: 'delete', ids: [...selectedTagIds.value] });
+}
+
+async function exportBackup(): Promise<void> {
+  if (backupBusy.value) {
+    return;
+  }
+  backupBusy.value = true;
+  backupError.value = '';
+  try {
+    const bundle = await api.getBackup();
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `tabquay-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    showToast('备份已导出', 'success');
+  } catch (caught) {
+    backupError.value = errorMessage(caught);
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+async function importBackup(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) {
+    return;
+  }
+  if (!window.confirm('恢复备份会覆盖当前标签、分组、设置和本地图标，确定继续吗？')) {
+    return;
+  }
+  backupBusy.value = true;
+  backupError.value = '';
+  try {
+    const parsed = JSON.parse(await file.text()) as BackupBundle;
+    await api.restoreBackup(parsed);
+    window.location.reload();
+  } catch (caught) {
+    backupError.value = errorMessage(caught);
+    backupBusy.value = false;
+  }
+}
+
+async function saveAlertWebhook(): Promise<void> {
+  if (alertSaving.value) {
+    return;
+  }
+  alertSaving.value = true;
+  alertError.value = '';
+  try {
+    const response = await api.setAlertWebhook(alertWebhookInput.value.trim());
+    if (bootstrap.value) {
+      bootstrap.value = {
+        ...bootstrap.value,
+        settings: { ...bootstrap.value.settings, alertWebhookUrl: response.alertWebhookUrl },
+      };
+    }
+    alertWebhookInput.value = response.alertWebhookUrl;
+    showToast('告警设置已保存', 'success');
+  } catch (caught) {
+    alertError.value = errorMessage(caught);
+  } finally {
+    alertSaving.value = false;
+  }
+}
+
+async function changePassword(): Promise<void> {
+  if (passwordSaving.value) {
+    return;
+  }
+  passwordError.value = '';
+  if (newPassword.value.length < 8) {
+    passwordError.value = '新密码至少需要 8 个字符';
+    return;
+  }
+  if (newPassword.value !== confirmPassword.value) {
+    passwordError.value = '两次输入的新密码不一致';
+    return;
+  }
+  passwordSaving.value = true;
+  try {
+    await api.changePassword(currentPassword.value, newPassword.value);
+    currentPassword.value = '';
+    newPassword.value = '';
+    confirmPassword.value = '';
+    showToast('密码已修改，其他设备上的会话已失效', 'success');
+  } catch (caught) {
+    passwordError.value = errorMessage(caught);
+  } finally {
+    passwordSaving.value = false;
+  }
+}
+
+async function logoutAll(): Promise<void> {
+  if (passwordSaving.value) {
+    return;
+  }
+  if (!window.confirm('确定退出所有会话吗？当前设备也需要重新登录。')) {
+    return;
+  }
+  passwordSaving.value = true;
+  passwordError.value = '';
+  try {
+    await api.logoutAll();
+    window.location.assign('/login');
+  } catch (caught) {
+    passwordError.value = errorMessage(caught);
+  } finally {
+    passwordSaving.value = false;
   }
 }
 

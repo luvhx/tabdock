@@ -47,6 +47,7 @@ const settingsSchema = z
     backgroundUrl: optionalUrl.optional().default(''),
     panelTitle: optionalPanelTitle.optional().default(''),
     logoUrl: optionalLogoUrl.optional().default(''),
+    alertWebhookUrl: optionalUrl.optional().default(''),
   })
   .strict();
 
@@ -145,6 +146,16 @@ export const loginSchema = z
   })
   .strict();
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, '请输入当前密码').max(500, '密码过长'),
+    newPassword: z
+      .string()
+      .min(8, '新密码至少需要 8 个字符')
+      .max(500, '密码过长'),
+  })
+  .strict();
+
 export const lineModeUpdateSchema = z
   .object({
     lineMode: lineModeSchema,
@@ -164,6 +175,12 @@ export const brandingUpdateSchema = z
   })
   .strict();
 
+export const alertUpdateSchema = z
+  .object({
+    alertWebhookUrl: optionalUrl,
+  })
+  .strict();
+
 export const reorderSchema = z
   .object({
     ids: z.array(z.string().trim().min(1).max(100)).max(500),
@@ -173,5 +190,44 @@ export const reorderSchema = z
 export const groupReorderSchema = z
   .object({
     ids: z.array(z.string().trim().min(1).max(100)).max(200),
+  })
+  .strict();
+
+const batchTagIdsSchema = z
+  .array(z.string().trim().min(1, '标签标识不能为空').max(100))
+  .min(1, '请至少选择一个标签')
+  .max(500, '一次最多操作 500 个标签')
+  .refine((ids) => new Set(ids).size === ids.length, '标签列表中包含重复项');
+
+export const batchTagActionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('move'),
+      ids: batchTagIdsSchema,
+      groupId: groupIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('delete'),
+      ids: batchTagIdsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('set-status'),
+      ids: batchTagIdsSchema,
+      statusMode: z.enum(['none', 'http']),
+    })
+    .strict(),
+]);
+
+export const backupBundleSchema = z
+  .object({
+    format: z.literal('tabquay-backup'),
+    version: z.literal(1),
+    exportedAt: z.string(),
+    data: panelDataSchema,
+    icons: z.record(z.string(), z.string()).optional().default({}),
   })
   .strict();

@@ -127,6 +127,27 @@
             </label>
           </section>
 
+          <section class="theme-section">
+            <div class="theme-section-head">
+              <h3>悬浮窗口</h3>
+            </div>
+            <div class="theme-switch-row">
+              <span class="theme-switch-label">记住悬浮窗口</span>
+              <button
+                type="button"
+                class="theme-switch"
+                :class="{ active: persistFloatingWindows }"
+                role="switch"
+                :aria-checked="persistFloatingWindows"
+                aria-label="记住悬浮窗口"
+                @click="togglePersistFloatingWindows"
+              >
+                <span class="theme-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p class="branding-hint">刷新页面后恢复已打开的悬浮窗口位置和大小；关闭后刷新即关闭。</p>
+          </section>
+
           <section v-if="backgroundEditable" class="theme-section">
             <div class="theme-section-head">
               <h3>背景图片</h3>
@@ -238,6 +259,7 @@ import {
 import { api, ApiError } from '../api';
 import { markBackgroundSynced } from '../backgroundSync';
 import { normalizeLogoUrlInput, useBranding } from '../branding';
+import { persistFloatingWindows } from '../floatingPreferences';
 import { backgroundRequestUrl, normalizeBackgroundUrl, useTheme } from '../theme';
 
 const props = withDefaults(
@@ -259,6 +281,10 @@ const panelTitleInput = ref('');
 const logoInput = ref('');
 const brandingError = ref('');
 const brandingBusy = ref(false);
+
+function togglePersistFloatingWindows(): void {
+  persistFloatingWindows.value = !persistFloatingWindows.value;
+}
 let bodyWasLocked = false;
 let previousOverflow = '';
 

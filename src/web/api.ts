@@ -2,6 +2,7 @@ import type {
   AuthResponse,
   BackgroundSettingResponse,
   BootstrapResponse,
+  BackupBundle,
   BrandingResponse,
   ContainerOptionsResponse,
   FrameCheckResponse,
@@ -12,6 +13,7 @@ import type {
   LocalIconCleanupResponse,
   LocalIconResponse,
   StatusResponse,
+  StatusHistoryResponse,
   Tag,
   TagInput,
 } from './types';
@@ -133,6 +135,23 @@ export const api = {
     setCsrfToken('');
   },
 
+  async changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthResponse> {
+    const response = await apiFetch<AuthResponse>('/api/auth/password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+    setCsrfToken(response.csrfToken);
+    return response;
+  },
+
+  async logoutAll(): Promise<void> {
+    await apiFetch<{ ok: boolean }>('/api/auth/logout-all', { method: 'POST' });
+    setCsrfToken('');
+  },
+
   async getBootstrap(): Promise<BootstrapResponse> {
     const response = await apiFetch<BootstrapResponse>('/api/bootstrap');
     setCsrfToken(response.csrfToken);
@@ -141,6 +160,10 @@ export const api = {
 
   async getStatus(): Promise<StatusResponse> {
     return apiFetch<StatusResponse>('/api/status');
+  },
+
+  async getStatusHistory(): Promise<StatusHistoryResponse> {
+    return apiFetch<StatusHistoryResponse>('/api/status/history');
   },
 
   async getPublicBackground(): Promise<BackgroundSettingResponse> {
@@ -231,6 +254,13 @@ export const api = {
     });
   },
 
+  async setAlertWebhook(alertWebhookUrl: string): Promise<{ alertWebhookUrl: string }> {
+    return apiFetch<{ alertWebhookUrl: string }>('/api/settings/alerts', {
+      method: 'PATCH',
+      body: { alertWebhookUrl },
+    });
+  },
+
   async setLineMode(lineMode: LineMode): Promise<{ lineMode: LineMode }> {
     return apiFetch<{ lineMode: LineMode }>('/api/settings/line-mode', {
       method: 'PATCH',
@@ -255,6 +285,18 @@ export const api = {
 
   async deleteTab(id: string): Promise<void> {
     await apiFetch<void>(`/api/admin/tabs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async batchTabs(
+    payload:
+      | { action: 'move'; ids: string[]; groupId: string | null }
+      | { action: 'delete'; ids: string[] }
+      | { action: 'set-status'; ids: string[]; statusMode: 'none' | 'http' },
+  ): Promise<{ tabs: Tag[] }> {
+    return apiFetch<{ tabs: Tag[] }>('/api/admin/tabs/batch', {
+      method: 'POST',
+      body: payload,
+    });
   },
 
   async reorderTabs(ids: string[]): Promise<{ tabs: Tag[] }> {
@@ -283,6 +325,17 @@ export const api = {
     return apiFetch<{ groups: Group[] }>('/api/admin/groups/reorder', {
       method: 'POST',
       body: { ids },
+    });
+  },
+
+  async getBackup(): Promise<BackupBundle> {
+    return apiFetch<BackupBundle>('/api/admin/backup');
+  },
+
+  async restoreBackup(bundle: BackupBundle): Promise<{ ok: true }> {
+    return apiFetch<{ ok: true }>('/api/admin/backup/restore', {
+      method: 'POST',
+      body: bundle,
     });
   },
 };

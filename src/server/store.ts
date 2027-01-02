@@ -45,7 +45,13 @@ function invalidConfigMessage(
 function defaultData(): PanelData {
   return {
     version: 2,
-    settings: { lineMode: 'primary', backgroundUrl: '', panelTitle: '', logoUrl: '' },
+    settings: {
+      lineMode: 'primary',
+      backgroundUrl: '',
+      panelTitle: '',
+      logoUrl: '',
+      alertWebhookUrl: '',
+    },
     groups: [],
     tabs: [],
   };
@@ -130,6 +136,17 @@ export class ConfigStore {
     return structuredClone(this.data);
   }
 
+  replaceData(data: PanelData): PanelData {
+    const groupIds = new Set(data.groups.map((group) => group.id));
+    for (const tag of data.tabs) {
+      if (tag.groupId && !groupIds.has(tag.groupId)) {
+        throw new Error(`标签 ${tag.name} 引用了不存在的分组`);
+      }
+    }
+    this.commit(structuredClone(data));
+    return this.getData();
+  }
+
   getTabs(): Tag[] {
     return structuredClone(this.data.tabs);
   }
@@ -202,6 +219,50 @@ export class ConfigStore {
     next.tabs.splice(index, 1);
     this.commit(next);
     return true;
+  }
+
+  deleteTags(ids: string[]): Tag[] {
+    const unique = new Set(ids);
+    const next = structuredClone(this.data);
+    const removed: Tag[] = [];
+    for (const id of unique) {
+      const index = next.tabs.findIndex((tag) => tag.id === id);
+      if (index === -1) {
+        throw new Error('批量删除中存在未知标签');
+      }
+      removed.push(next.tabs[index]!);
+      next.tabs.splice(index, 1);
+    }
+    this.commit(next);
+    return structuredClone(removed);
+  }
+
+  batchUpdateTags(
+    ids: string[],
+    update: { groupId?: string | null; statusMode?: 'none' | 'http' },
+  ): Tag[] {
+    const unique = new Set(ids);
+    const next = structuredClone(this.data);
+    if (update.groupId !== undefined) {
+      this.assertGroupExists(update.groupId);
+    }
+    const now = new Date().toISOString();
+    for (const id of unique) {
+      const tag = next.tabs.find((item) => item.id === id);
+      if (!tag) {
+        throw new Error('批量操作中存在未知标签');
+      }
+      if (update.groupId !== undefined) {
+        tag.groupId = update.groupId;
+      }
+      if (update.statusMode !== undefined) {
+        tag.statusMode = update.statusMode;
+        tag.containers = [];
+      }
+      tag.updatedAt = now;
+    }
+    this.commit(next);
+    return structuredClone(next.tabs);
   }
 
   reorderTags(ids: string[]): Tag[] {
@@ -327,6 +388,13 @@ export class ConfigStore {
     const next = structuredClone(this.data);
     next.settings.panelTitle = panelTitle.trim();
     next.settings.logoUrl = logoUrl.trim();
+    this.commit(next);
+    return structuredClone(next.settings);
+  }
+
+  setAlertWebhook(alertWebhookUrl: string): Settings {
+    const next = structuredClone(this.data);
+    next.settings.alertWebhookUrl = alertWebhookUrl.trim();
     this.commit(next);
     return structuredClone(next.settings);
   }

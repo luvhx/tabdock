@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildOnePanelSignature } from '../src/server/onepanel.js';
 import {
+  alertEventForTransition,
   classifyHttpStatus,
   describeContainerTag,
   resolveTagUrl,
@@ -47,6 +48,18 @@ describe('classifyHttpStatus', () => {
   it('warns on other 4xx responses and fails on 5xx', () => {
     expect(classifyHttpStatus(404).state).toBe('warn');
     expect(classifyHttpStatus(500).state).toBe('down');
+  });
+});
+
+describe('alertEventForTransition', () => {
+  it('reports failures, warnings and recoveries only for meaningful transitions', () => {
+    expect(alertEventForTransition('up', 'down')).toBe('tag_down');
+    expect(alertEventForTransition('up', 'warn')).toBe('tag_warning');
+    expect(alertEventForTransition('down', 'up')).toBe('tag_recovered');
+    expect(alertEventForTransition('warn', 'up')).toBe('tag_recovered');
+    expect(alertEventForTransition('up', 'up')).toBeNull();
+    expect(alertEventForTransition('unknown', 'up')).toBeNull();
+    expect(alertEventForTransition('up', 'none')).toBeNull();
   });
 });
 

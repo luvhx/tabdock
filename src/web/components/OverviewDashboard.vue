@@ -154,6 +154,8 @@
       </article>
     </div>
 
+    <StatusHistoryPanel />
+
     <section class="shortcut-section" aria-labelledby="shortcut-title">
       <div class="section-heading">
         <div>
@@ -263,6 +265,7 @@ import {
   urlHost,
 } from '../utils';
 import StatusDot from './StatusDot.vue';
+import StatusHistoryPanel from './StatusHistoryPanel.vue';
 import TagContextMenu from './TagContextMenu.vue';
 import TagIcon from './TagIcon.vue';
 

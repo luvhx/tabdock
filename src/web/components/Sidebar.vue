@@ -154,8 +154,9 @@ const props = withDefaults(
     user: string;
     mobileOpen?: boolean;
     collapsed?: boolean;
+    recentTagIds?: string[];
   }>(),
-  { groups: () => [], mobileOpen: false, collapsed: false },
+  { groups: () => [], mobileOpen: false, collapsed: false, recentTagIds: () => [] },
 );
 
 const emit = defineEmits<{
@@ -167,7 +168,16 @@ const emit = defineEmits<{
   (event: 'float', payload: { tagId: string; x: number; y: number }): void;
 }>();
 
-const tagGroups = computed(() => groupTags(props.tabs, props.groups));
+const tagGroups = computed(() => {
+  const groups = groupTags(props.tabs, props.groups);
+  const recent = props.recentTagIds
+    .map((id) => props.tabs.find((tag) => tag.id === id))
+    .filter((tag): tag is Tag => Boolean(tag));
+  if (!recent.length) {
+    return groups;
+  }
+  return [{ id: '__recent__', title: '最近使用', tags: recent }, ...groups];
+});
 
 const menuItems: ContextMenuItem[] = [
   { id: 'open', label: '打开', icon: ArrowUpRight },
