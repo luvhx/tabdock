@@ -97,23 +97,23 @@
 
               <label class="field field--full" :class="{ 'has-error': errors.groupId }">
                 <span>分组 <em>可选</em></span>
-                <select v-model="form.groupId" :disabled="saving">
-                  <option :value="null">未分组</option>
-                  <option v-for="group in groups" :key="group.id" :value="group.id">
-                    {{ group.name }}
-                  </option>
-                </select>
+                <UiSelect
+                  v-model="form.groupId"
+                  :options="groupOptions"
+                  :disabled="saving"
+                  aria-label="分组"
+                />
                 <span v-if="errors.groupId" class="field-error">{{ errors.groupId }}</span>
               </label>
 
               <label class="field field--full">
                 <span>打开方式 <em>可选</em></span>
-                <select v-model="form.openMode" :disabled="saving">
-                  <option value="inherit">跟随分组</option>
-                  <option value="iframe">在面板中打开</option>
-                  <option value="new-window">始终在新窗口打开</option>
-                  <option value="auto">跨站时自动新窗口</option>
-                </select>
+                <UiSelect
+                  v-model="form.openMode"
+                  :options="openModeOptions"
+                  :disabled="saving"
+                  aria-label="打开方式"
+                />
                 <span class="field-hint">
                   跟随分组时使用分组默认方式；跨站自动会在目标站点与面板不同站时改在新窗口打开，减少 iframe 登录失败。
                 </span>
@@ -285,11 +285,20 @@ import {
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { showToast } from '../toast';
-import type { Group, LocalIconCandidate, OnePanelContainerOption, Tag, TagInput } from '../types';
+import type {
+  Group,
+  LocalIconCandidate,
+  OnePanelContainerOption,
+  SelectOption,
+  Tag,
+  TagInput,
+  TagOpenMode,
+} from '../types';
 import { isHttpUrl } from '../utils';
 import IconCandidateModal from './IconCandidateModal.vue';
 import IconLibraryModal from './IconLibraryModal.vue';
 import TagIcon from './TagIcon.vue';
+import UiSelect from './UiSelect.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -332,6 +341,16 @@ const form = reactive<TagInput>({
 });
 const errors = reactive<Record<string, string>>({});
 const manualContainers = ref('');
+const groupOptions = computed<SelectOption<string | null>[]>(() => [
+  { value: null, label: '未分组' },
+  ...props.groups.map((group) => ({ value: group.id, label: group.name })),
+]);
+const openModeOptions: SelectOption<TagOpenMode>[] = [
+  { value: 'inherit', label: '跟随分组' },
+  { value: 'iframe', label: '在面板中打开' },
+  { value: 'new-window', label: '始终在新窗口打开' },
+  { value: 'auto', label: '跨站时自动新窗口' },
+];
 const nameInput = ref<HTMLInputElement | null>(null);
 const iconPickerOpen = ref(false);
 const iconFileInput = ref<HTMLInputElement | null>(null);

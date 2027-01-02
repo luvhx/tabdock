@@ -80,10 +80,13 @@
             全选
           </label>
           <span class="admin-bulk-count">已选择 {{ selectedTagIds.length }} 个标签</span>
-          <select v-model="bulkGroupId" class="admin-bulk-group" aria-label="批量移动到分组" :disabled="bulkBusy">
-            <option value="">未分组</option>
-            <option v-for="group in groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-          </select>
+          <UiSelect
+            v-model="bulkGroupId"
+            class="admin-bulk-group"
+            aria-label="批量移动到分组"
+            :options="bulkGroupOptions"
+            :disabled="bulkBusy"
+          />
           <button
             type="button"
             class="btn btn-secondary btn-sm"
@@ -166,16 +169,13 @@
                 aria-label="新分组名称"
                 :disabled="groupBusy"
               />
-              <select
+              <UiSelect
                 v-model="newGroupOpenMode"
                 class="group-create-mode"
                 aria-label="分组默认打开方式"
+                :options="openModeOptions"
                 :disabled="groupBusy"
-              >
-                <option value="iframe">面板内打开</option>
-                <option value="new-window">新窗口打开</option>
-                <option value="auto">跨站自动新窗口</option>
-              </select>
+              />
               <button
                 type="submit"
                 class="btn btn-secondary btn-sm"
@@ -242,16 +242,13 @@
                       @keydown.enter.prevent="saveGroupEdit(section.group)"
                       @keydown.esc.prevent="cancelGroupEdit"
                     />
-                    <select
+                    <UiSelect
                       v-model="editingGroupOpenMode"
                       class="admin-group-mode"
                       aria-label="分组默认打开方式"
+                      :options="openModeOptions"
                       :disabled="groupBusy"
-                    >
-                      <option value="iframe">面板内</option>
-                      <option value="new-window">新窗口</option>
-                      <option value="auto">跨站自动</option>
-                    </select>
+                    />
                   </template>
                   <strong v-else>{{ section.title }}</strong>
                 </div>
@@ -446,10 +443,13 @@
             <p>导出标签、分组、外观设置和本地图标；恢复会覆盖当前配置和本地图标。</p>
             <label class="admin-backup-mode">
               <span>导入方式</span>
-              <select v-model="backupMode" aria-label="备份导入方式" :disabled="backupBusy">
-                <option value="replace">覆盖当前配置</option>
-                <option value="merge">合并导入（保留当前设置）</option>
-              </select>
+              <UiSelect
+                v-model="backupMode"
+                class="admin-backup-select"
+                aria-label="备份导入方式"
+                :options="backupModeOptions"
+                :disabled="backupBusy"
+              />
             </label>
             <div class="admin-setting-actions">
               <button type="button" class="btn btn-secondary btn-sm" :disabled="backupBusy" @click="exportBackup">
@@ -688,6 +688,7 @@ import type {
   Group,
   LineMode,
   OpenMode,
+  SelectOption,
   StatusMode,
   StatusResponse,
   Tag,
@@ -703,6 +704,7 @@ import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
 import TagStatusHistoryModal from '../components/TagStatusHistoryModal.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
+import UiSelect from '../components/UiSelect.vue';
 import { useSortableDrag } from '../useSortableDrag';
 
 interface AdminSection {
@@ -744,6 +746,15 @@ const bulkBusy = ref(false);
 const backupBusy = ref(false);
 const backupError = ref('');
 const backupMode = ref<BackupRestoreMode>('replace');
+const openModeOptions: SelectOption<OpenMode>[] = [
+  { value: 'iframe', label: '面板内打开' },
+  { value: 'new-window', label: '新窗口打开' },
+  { value: 'auto', label: '跨站自动新窗口' },
+];
+const backupModeOptions: SelectOption<BackupRestoreMode>[] = [
+  { value: 'replace', label: '覆盖当前配置' },
+  { value: 'merge', label: '合并导入（保留当前设置）' },
+];
 const alertWebhookInput = ref('');
 const alertWebhookTokenInput = ref('');
 const alertWebhookHeadersInput = ref('');
@@ -770,6 +781,10 @@ let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
 const groups = computed<Group[]>(() => bootstrap.value?.groups ?? []);
+const bulkGroupOptions = computed<SelectOption<string>[]>(() => [
+  { value: '', label: '未分组' },
+  ...groups.value.map((group) => ({ value: group.id, label: group.name })),
+]);
 const adminSections = computed<AdminSection[]>(() => {
   const tagsByGroup = new Map<string, Tag[]>();
   const ungrouped: Tag[] = [];

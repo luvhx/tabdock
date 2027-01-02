@@ -24,6 +24,11 @@ export interface ContextMenuItem {
   separatorBefore?: boolean;
 }
 
+export interface SelectOption<T extends string | null = string | null> {
+  value: T;
+  label: string;
+}
+
 export interface Group {
   id: string;
   name: string;

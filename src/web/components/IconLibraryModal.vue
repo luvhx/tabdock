@@ -34,14 +34,12 @@
                   aria-label="搜索图标"
                 />
               </label>
-              <select v-model="library" class="icon-library-select" aria-label="图标库">
-                <option value="all">全部图标库</option>
-                <optgroup v-for="group in LIBRARY_GROUPS" :key="group.label" :label="group.label">
-                  <option v-for="item in group.items" :key="item.value" :value="item.value">
-                    {{ item.label }}
-                  </option>
-                </optgroup>
-              </select>
+              <UiSelect
+                v-model="library"
+                class="icon-library-select"
+                aria-label="图标库"
+                :options="libraryOptions"
+              />
             </div>
 
             <div v-if="library === 'local'" class="icon-library-local-tools">
@@ -143,8 +141,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { AlertTriangle, Loader2, RefreshCw, Search, Trash2, X } from '@lucide/vue';
 import { api } from '../api';
-import type { IconSearchItem } from '../types';
+import type { IconSearchItem, SelectOption } from '../types';
 import { iconStyle } from '../utils';
+import UiSelect from './UiSelect.vue';
 
 interface LibraryGroup {
   label: string;
@@ -207,6 +206,12 @@ const emit = defineEmits<{
 const searchInput = ref<HTMLInputElement | null>(null);
 const query = ref('');
 const library = ref('all');
+const libraryOptions = computed<SelectOption<string>[]>(() => [
+  { value: 'all', label: '全部图标库' },
+  ...LIBRARY_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({ value: item.value, label: `${group.label} · ${item.label}` })),
+  ),
+]);
 const icons = ref<IconSearchItem[]>([]);
 const total = ref(0);
 const loading = ref(false);
