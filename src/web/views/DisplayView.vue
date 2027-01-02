@@ -150,7 +150,36 @@
         </div>
       </header>
 
-      <div v-if="statusError || actionError" class="display-alerts" aria-live="polite">
+      <div v-if="statusError || actionError || selectedCrossSiteHint" class="display-alerts" aria-live="polite">
+        <div v-if="selectedCrossSiteHint" class="notice notice-info cross-site-hint" role="status">
+          <Info :size="18" aria-hidden="true" />
+          <div class="cross-site-hint-copy">
+            <strong>跨站登录提示</strong>
+            <span>
+              当前面板与“{{ selectedCrossSiteHint.tag.name }}”不在同一站点。部分服务在 iframe
+              中可能无法保存登录 Cookie，表现为登录后跳回登录页或提示密码错误；如遇到，请在新窗口打开。
+            </span>
+          </div>
+          <div class="cross-site-hint-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="openExternalTag(selectedCrossSiteHint.tag)"
+            >
+              <ExternalLink :size="14" />
+              在新窗口打开
+            </button>
+            <button
+              type="button"
+              class="icon-button"
+              title="关闭跨站提示"
+              aria-label="关闭跨站登录提示"
+              @click="dismissCrossSiteHint(selectedCrossSiteHint.key)"
+            >
+              <X :size="17" />
+            </button>
+          </div>
+        </div>
         <div v-if="statusError" class="notice notice-warning">
           <AlertTriangle :size="18" />
           <div>
@@ -250,12 +279,14 @@ import { useRouter } from 'vue-router';
 import {
   AlertTriangle,
   ExternalLink,
+  Info,
   Loader2,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
   Search,
+  X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
 import { syncServerBackground } from '../backgroundSync';
@@ -268,6 +299,12 @@ import {
   writeLastTagId,
 } from '../navigationState';
 import { persistFloatingWindows } from '../floatingPreferences';
+import {
+  crossSiteHintKey,
+  isCrossSiteUrl,
+  loadDismissedCrossSiteHints,
+  rememberDismissedCrossSiteHint,
+} from '../site';
 import { copyToClipboard, currentTagUrl, groupTags } from '../utils';
 import type {
   BootstrapResponse,
@@ -300,6 +337,7 @@ const loadedIds = ref<string[]>([]);
 const mobileOpen = ref(false);
 const commandPaletteOpen = ref(false);
 const recentTagIds = ref<string[]>(loadRecentTagIds());
+const dismissedCrossSiteHints = ref<string[]>(loadDismissedCrossSiteHints());
 const statusRefreshing = ref(false);
 const lineSwitching = ref(false);
 const bootstrapError = ref('');
@@ -370,6 +408,20 @@ const selectedTab = computed<Tag | null>(
 const selectedUrl = computed(() =>
   selectedTab.value ? currentTagUrl(selectedTab.value, lineMode.value) : '',
 );
+const selectedCrossSiteHint = computed(() => {
+  if (!selectedTab.value) {
+    return null;
+  }
+  const targetUrl = currentTagUrl(selectedTab.value, lineMode.value);
+  if (!isCrossSiteUrl(window.location.origin, targetUrl)) {
+    return null;
+  }
+  const key = crossSiteHintKey(selectedTab.value.id, targetUrl);
+  if (dismissedCrossSiteHints.value.includes(key)) {
+    return null;
+  }
+  return { tag: selectedTab.value, key };
+});
 const loadedTags = computed<Tag[]>(() =>
   loadedIds.value
     .map((id) => tabs.value.find((tag) => tag.id === id))
@@ -644,6 +696,13 @@ function selectTab(id: string | null): void {
 
 function recordRecentTag(id: string): void {
   recentTagIds.value = rememberRecentTag(id, recentTagIds.value);
+}
+
+function dismissCrossSiteHint(key: string): void {
+  dismissedCrossSiteHints.value = rememberDismissedCrossSiteHint(
+    key,
+    dismissedCrossSiteHints.value,
+  );
 }
 
 function clampFloatingCoordinate(value: number, max: number): number {
