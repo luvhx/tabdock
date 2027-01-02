@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { backgroundImageCss, normalizeBackgroundUrl } from '../src/web/theme.js';
+import {
+  backgroundImageCss,
+  backgroundRequestUrl,
+  normalizeBackgroundUrl,
+} from '../src/web/theme.js';
 
 describe('custom background URL utilities', () => {
   it('accepts and trims http/https image URLs', () => {
@@ -28,9 +32,12 @@ describe('custom background URL utilities', () => {
   });
 
   it('builds a cover/no-repeat image layer for CSS', () => {
-    expect(backgroundImageCss('https://example.com/bg.jpg')).toBe(
-      'url("https://example.com/bg.jpg") center / cover no-repeat',
+    expect(backgroundImageCss('https://example.com/bg.jpg')).toMatch(
+      /^url\("https:\/\/example\.com\/bg\.jpg\?_tabquay_bg=\d+"\) center \/ cover no-repeat$/,
     );
     expect(backgroundImageCss('')).toBe('none');
+    expect(backgroundRequestUrl('https://example.com/bg.jpg?sig=abc')).toBe(
+      'https://example.com/bg.jpg?sig=abc',
+    );
   });
 });

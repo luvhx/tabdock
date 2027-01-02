@@ -238,7 +238,7 @@ import {
 import { api, ApiError } from '../api';
 import { markBackgroundSynced } from '../backgroundSync';
 import { normalizeLogoUrlInput, useBranding } from '../branding';
-import { normalizeBackgroundUrl, useTheme } from '../theme';
+import { backgroundRequestUrl, normalizeBackgroundUrl, useTheme } from '../theme';
 
 const props = withDefaults(
   defineProps<{
@@ -271,7 +271,9 @@ const activePresetId = computed(
     )?.id ?? null,
 );
 const backgroundPreviewStyle = computed(() =>
-  theme.backgroundUrl ? { backgroundImage: `url(${JSON.stringify(theme.backgroundUrl)})` } : {},
+  theme.backgroundUrl
+    ? { backgroundImage: `url(${JSON.stringify(backgroundRequestUrl(theme.backgroundUrl))})` }
+    : {},
 );
 
 function lockBody(): void {

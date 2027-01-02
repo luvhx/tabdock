@@ -126,7 +126,6 @@
   --custom-bg-overlay: linear-gradient(180deg, rgba(243, 246, 251, 0.32), rgba(243, 246, 251, 0.56));
 }
 
-:root[data-custom-background='true'] html,
 :root[data-custom-background='true'] .login-page {
   background-attachment: fixed;
 }
@@ -220,8 +219,7 @@
 
 html {
   min-height: 100%;
-  background: var(--page-bg);
-  background-attachment: fixed;
+  background: var(--bg);
 }
 
 body {
@@ -234,6 +232,15 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   background: transparent;
+}
+
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: var(--page-bg);
+  pointer-events: none;
 }
 
 button,

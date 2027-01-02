@@ -122,7 +122,7 @@ curl -I http://127.0.0.1:8090/login
 固定版本可在 `.env` 中设置：
 
 ```env
-TABQUAY_TAG=2.10.4
+TABQUAY_TAG=2.10.5
 ```
 
 如果从仓库自带的 Compose 迁移，保留原来的项目目录或继续使用同一个数据卷名称，避免 `/app/data` 配置和本地图标丢失。
@@ -140,7 +140,7 @@ docker run -d --name tabquay \
   ghcr.io/luvhx/tabquay:latest
 ```
 
-- 固定版本时把 `latest` 改为 `2.10.4` 或具体镜像 digest；
+- 固定版本时把 `latest` 改为 `2.10.5` 或具体镜像 digest；
 - 端口映射的左侧是宿主机端口，右侧是容器端口；
 - Linux 上使用 `--add-host` 让容器内的 `host.docker.internal` 指向宿主机；Windows/macOS Docker Desktop 可以直接使用该主机名；
 - 如果 `.env` 中修改了 `PANEL_PORT`，同步修改 `-p` 左侧端口；

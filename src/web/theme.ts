@@ -45,6 +45,7 @@ const state = reactive<ThemePreferences>({
 
 let initialized = false;
 let systemPrefersDark = mediaQuery?.matches ?? true;
+let backgroundCacheToken = Date.now();
 
 function loadPreferences(): void {
   if (typeof window === 'undefined') {
@@ -272,7 +273,29 @@ export function setGlassEnabled(enabled: boolean): void {
 }
 
 export function backgroundImageCss(url: string): string {
-  return url ? `url(${JSON.stringify(url)}) center / cover no-repeat` : 'none';
+  return url
+    ? `url(${JSON.stringify(backgroundRequestUrl(url))}) center / cover no-repeat`
+    : 'none';
+}
+
+export function backgroundRequestUrl(url: string): string {
+  if (!url) {
+    return '';
+  }
+  try {
+    const parsed = new URL(url);
+    if (
+      /(?:^|[?&])(?:sig|signature|token|expires|policy|key-pair-id|x-amz-[^=]+)=/i.test(
+        parsed.search,
+      )
+    ) {
+      return url;
+    }
+    parsed.searchParams.set('_tabquay_bg', String(backgroundCacheToken));
+    return parsed.href;
+  } catch {
+    return url;
+  }
 }
 
 export function setCustomBackground(value: string): string | null {
@@ -281,6 +304,7 @@ export function setCustomBackground(value: string): string | null {
     return '请输入有效的 http:// 或 https:// 图片地址（不超过 2048 个字符）';
   }
   state.backgroundUrl = url;
+  backgroundCacheToken = Date.now();
   persist();
   applyTheme();
   return null;
