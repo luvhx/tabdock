@@ -1,8 +1,15 @@
 <template>
   <section class="overview" aria-labelledby="overview-title">
     <div class="overview-head">
-      <div>
+      <div class="overview-head-main">
         <h2 id="overview-title" class="overview-title">系统总览</h2>
+        <div v-if="hostInfoLine.length" class="host-info-line">
+          <Server :size="16" aria-hidden="true" />
+          <span v-for="(item, index) in hostInfoLine" :key="item" class="host-info-item">
+            {{ item }}
+            <span v-if="index < hostInfoLine.length - 1" class="host-separator" aria-hidden="true">·</span>
+          </span>
+        </div>
       </div>
       <div class="overview-head-side">
         <div class="source-chip" :class="sourceClass">
@@ -11,14 +18,6 @@
         </div>
         <span v-if="system.updatedAt" class="updated-at">更新于 {{ formatTimestamp(system.updatedAt) }}</span>
       </div>
-    </div>
-
-    <div v-if="hostInfoLine.length" class="host-info-line">
-      <Server :size="16" aria-hidden="true" />
-      <span v-for="(item, index) in hostInfoLine" :key="item" class="host-info-item">
-        {{ item }}
-        <span v-if="index < hostInfoLine.length - 1" class="host-separator" aria-hidden="true">·</span>
-      </span>
     </div>
 
     <div v-if="!system.configured" class="notice notice-info" role="status">
@@ -105,7 +104,24 @@
           {{ metrics?.bootTime ? `启动于 ${metrics.bootTime}` : '启动时间未知' }}
         </div>
       </article>
+    </div>
 
+    <div class="overview-details-toggle-row">
+      <button
+        type="button"
+        class="overview-details-toggle"
+        :aria-expanded="detailsExpanded"
+        aria-controls="overview-details"
+        @click="detailsExpanded = !detailsExpanded"
+      >
+        <ChevronDown :size="17" :class="{ expanded: detailsExpanded }" aria-hidden="true" />
+        {{ detailsExpanded ? '收起详细指标' : '展开详细指标' }}
+        <span>网络、磁盘与状态历史</span>
+      </button>
+    </div>
+
+    <div v-if="detailsExpanded" id="overview-details" class="overview-details">
+      <div class="metric-grid">
       <article class="metric-card metric-card--wide">
         <div class="metric-card-head">
           <span class="metric-icon"><Network :size="18" /></span>
@@ -152,9 +168,10 @@
         </div>
         <div v-else class="metric-empty">暂无磁盘分区数据</div>
       </article>
-    </div>
+      </div>
 
-    <StatusHistoryPanel />
+      <StatusHistoryPanel />
+    </div>
 
     <section class="shortcut-section" aria-labelledby="shortcut-title">
       <div class="section-heading">
@@ -222,13 +239,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
   AlertTriangle,
   ArrowDown,
   ArrowUpRight,
   ArrowUp,
+  ChevronDown,
   ChevronRight,
   Clock3,
   Copy,
@@ -317,6 +335,7 @@ function handleMenuSelect(action: TagMenuAction): void {
 
 const metrics = computed(() => props.system.metrics);
 const host = computed(() => props.system.host);
+const detailsExpanded = ref(false);
 
 function clampPercent(value: number | null | undefined): number {
   if (value === null || value === undefined || !Number.isFinite(value)) {

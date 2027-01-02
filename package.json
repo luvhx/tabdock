@@ -1,6 +1,6 @@
 {
   "name": "tabquay",
-  "version": "2.11.4",
+  "version": "2.11.5",
   "private": true,
   "type": "module",
   "description": "TabQuay - self-hosted tab navigation panel with 1Panel integration",
