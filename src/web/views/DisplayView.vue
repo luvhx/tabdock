@@ -30,6 +30,7 @@
       :mobile-open="mobileOpen"
       :collapsed="sidebarCollapsed"
       @select="selectTab"
+      @create="openTagCreate"
       @menu-action="handleTagMenuAction"
       @float="handleSidebarFloat"
       @close="mobileOpen = false"
@@ -637,6 +638,13 @@ function openTagEdit(tag: Tag): void {
   void loadEditContainers();
 }
 
+function openTagCreate(): void {
+  editTag.value = null;
+  editError.value = '';
+  editModalOpen.value = true;
+  void loadEditContainers();
+}
+
 function closeTagEdit(): void {
   if (editSaving.value) {
     return;
@@ -647,17 +655,25 @@ function closeTagEdit(): void {
 }
 
 async function saveTagEdit(input: TagInput): Promise<void> {
-  if (editSaving.value || !editTag.value || !bootstrap.value) {
+  if (editSaving.value || !bootstrap.value) {
     return;
   }
   editSaving.value = true;
   editError.value = '';
   try {
-    const updated = await api.updateTab(editTag.value.id, input);
-    bootstrap.value = {
-      ...bootstrap.value,
-      tabs: bootstrap.value.tabs.map((tag) => (tag.id === updated.id ? updated : tag)),
-    };
+    if (editTag.value) {
+      const updated = await api.updateTab(editTag.value.id, input);
+      bootstrap.value = {
+        ...bootstrap.value,
+        tabs: bootstrap.value.tabs.map((tag) => (tag.id === updated.id ? updated : tag)),
+      };
+    } else {
+      const created = await api.createTab(input);
+      bootstrap.value = {
+        ...bootstrap.value,
+        tabs: [...bootstrap.value.tabs, created],
+      };
+    }
     editModalOpen.value = false;
     editTag.value = null;
     await refreshStatus();

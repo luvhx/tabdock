@@ -28,9 +28,15 @@
 
       <div class="side-section-head">
         <span class="side-section-label">标签</span>
-        <RouterLink class="side-add" to="/admin" title="管理标签" aria-label="管理标签">
+        <button
+          type="button"
+          class="side-add"
+          title="新建标签"
+          aria-label="新建标签"
+          @click="$emit('create')"
+        >
           <Plus :size="15" />
-        </RouterLink>
+        </button>
       </div>
 
       <div class="side-groups">
@@ -62,10 +68,10 @@
           </button>
         </div>
 
-        <RouterLink v-if="tabs.length === 0" class="side-empty" to="/admin">
+        <button v-if="tabs.length === 0" type="button" class="side-empty" @click="$emit('create')">
           <Plus :size="15" />
           <span>添加第一个标签</span>
-        </RouterLink>
+        </button>
       </div>
     </nav>
 
@@ -156,6 +162,7 @@ const emit = defineEmits<{
   (event: 'select', id: string | null): void;
   (event: 'close'): void;
   (event: 'logout'): void;
+  (event: 'create'): void;
   (event: 'menu-action', action: TagMenuAction, tag: Tag): void;
   (event: 'float', payload: { tagId: string; x: number; y: number }): void;
 }>();
