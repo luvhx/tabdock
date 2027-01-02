@@ -163,6 +163,9 @@ describe('ConfigStore', () => {
       panelTitle: '',
       logoUrl: '',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     });
     expect(fs.existsSync(path.join(directory, 'config.json'))).toBe(true);
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'config.json'), 'utf8')) as {
@@ -221,6 +224,9 @@ describe('ConfigStore', () => {
       panelTitle: '',
       logoUrl: '',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     });
     expect(store.setBackgroundUrl('https://example.com/bg.jpg')).toEqual({
       lineMode: 'backup',
@@ -228,6 +234,9 @@ describe('ConfigStore', () => {
       panelTitle: '',
       logoUrl: '',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     });
     expect(store.setBranding('  TabQuay Lab  ', ' /logo.png ')).toEqual({
       lineMode: 'backup',
@@ -235,6 +244,9 @@ describe('ConfigStore', () => {
       panelTitle: 'TabQuay Lab',
       logoUrl: '/logo.png',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     });
     expect(store.deleteTag(second.id)).toBe(true);
     expect(store.deleteTag(second.id)).toBe(false);
@@ -320,6 +332,9 @@ describe('ConfigStore', () => {
       panelTitle: '',
       logoUrl: '',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     });
   });
 
@@ -357,8 +372,11 @@ describe('ConfigStore', () => {
         panelTitle: '',
         logoUrl: '',
         alertWebhookUrl: '',
+        alertWebhookToken: '',
+        alertWebhookHeaders: '',
+        alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
       },
-      groups: [{ id: 'restored-group', name: '恢复分组' }],
+      groups: [{ id: 'restored-group', name: '恢复分组', openMode: 'iframe' as const }],
       tabs: [
         {
           id: 'restored-tag',
@@ -369,6 +387,7 @@ describe('ConfigStore', () => {
           urlBackup: '',
           statusMode: 'none' as const,
           containers: [],
+          openMode: 'inherit' as const,
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-01T00:00:00.000Z',
         },
@@ -381,5 +400,45 @@ describe('ConfigStore', () => {
         tabs: [{ ...replacement.tabs[0]!, groupId: 'missing-group' }],
       }),
     ).toThrow('不存在的分组');
+  });
+
+  it('merges groups and tags while keeping current settings', () => {
+    store.setLineMode('backup');
+    store.createGroup('当前分组');
+    const currentTag = store.createTag({ ...baseInput, name: 'Current' });
+    const backupGroup = { id: 'g-merged', name: '合并分组', openMode: 'auto' as const };
+    const backupTag = {
+      id: 't-merged',
+      name: '合并标签',
+      groupId: backupGroup.id,
+      iconUrl: '',
+      urlPrimary: 'https://example.com',
+      urlBackup: '',
+      statusMode: 'none' as const,
+      containers: [],
+      openMode: 'new-window' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const merged = store.mergeData({
+      version: 2,
+      settings: {
+        lineMode: 'primary',
+        backgroundUrl: '',
+        panelTitle: 'Backup',
+        logoUrl: '',
+        alertWebhookUrl: 'https://example.com/hook',
+        alertWebhookToken: '',
+        alertWebhookHeaders: '',
+        alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
+      },
+      groups: [backupGroup],
+      tabs: [backupTag],
+    });
+    expect(merged.settings.lineMode).toBe('backup');
+    expect(merged.settings.panelTitle).toBe('');
+    expect(merged.groups.some((group) => group.id === backupGroup.id)).toBe(true);
+    expect(merged.tabs.some((tag) => tag.id === backupTag.id)).toBe(true);
+    expect(merged.tabs.some((tag) => tag.id === currentTag.id)).toBe(true);
   });
 });

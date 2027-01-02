@@ -2,8 +2,18 @@ import type { Component } from 'vue';
 
 export type LineMode = 'primary' | 'backup';
 export type StatusMode = 'none' | 'onepanel' | 'http';
+export type OpenMode = 'iframe' | 'new-window' | 'auto';
+export type TagOpenMode = 'inherit' | OpenMode;
+export type AlertEvent = 'tag_down' | 'tag_warning' | 'tag_recovered';
 export type TagStatusState = 'up' | 'warn' | 'down' | 'unknown' | 'none';
-export type TagMenuAction = 'open' | 'float' | 'new-window' | 'copy-link' | 'edit' | 'delete';
+export type TagMenuAction =
+  | 'open'
+  | 'float'
+  | 'new-window'
+  | 'copy-link'
+  | 'pin'
+  | 'edit'
+  | 'delete';
 
 export interface ContextMenuItem {
   id: TagMenuAction;
@@ -17,6 +27,7 @@ export interface ContextMenuItem {
 export interface Group {
   id: string;
   name: string;
+  openMode: OpenMode;
 }
 
 export interface Tag {
@@ -28,6 +39,7 @@ export interface Tag {
   urlBackup: string;
   statusMode: StatusMode;
   containers: string[];
+  openMode: TagOpenMode;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +52,7 @@ export interface TagInput {
   urlBackup: string;
   statusMode: StatusMode;
   containers: string[];
+  openMode: TagOpenMode;
 }
 
 export interface Settings {
@@ -48,6 +61,9 @@ export interface Settings {
   panelTitle: string;
   logoUrl: string;
   alertWebhookUrl: string;
+  alertWebhookToken: string;
+  alertWebhookHeaders: string;
+  alertWebhookEvents: AlertEvent[];
 }
 
 export interface BackgroundSettingResponse {
@@ -200,6 +216,15 @@ export interface AuthResponse {
   csrfToken: string;
 }
 
+export interface AuthSession {
+  id: string;
+  createdAt: number;
+  lastSeenAt: number;
+  userAgent: string;
+  ip: string;
+  current: boolean;
+}
+
 export interface BootstrapResponse extends AuthResponse {
   panelTitle: string;
   logoUrl: string;
@@ -228,6 +253,8 @@ export interface BackupBundle {
   icons: Record<string, string>;
 }
 
+export type BackupRestoreMode = 'replace' | 'merge';
+
 export interface StatusHistorySample {
   at: number;
   cpuPercent: number;
@@ -240,4 +267,63 @@ export interface StatusHistoryResponse {
   generatedAt: string;
   retentionHours: number;
   intervalSeconds: number;
+}
+
+export type AlertLogEvent = AlertEvent | 'test';
+
+export interface AlertLogEntry {
+  at: string;
+  event: AlertLogEvent;
+  tagId: string | null;
+  tagName: string | null;
+  state: string | null;
+  label: string | null;
+  detail: string | null;
+  webhookUrl: string;
+  ok: boolean;
+  status: number | null;
+  error: string | null;
+}
+
+export interface AlertSettingsResponse {
+  alertWebhookUrl: string;
+  alertWebhookToken: string;
+  alertWebhookHeaders: string;
+  alertWebhookEvents: AlertEvent[];
+}
+
+export interface TagHistoryEntry {
+  tagId: string;
+  at: number;
+  mode: StatusMode;
+  state: TagStatusState;
+  label: string;
+  detail: string;
+}
+
+export interface TagIncident {
+  at: number;
+  state: 'down' | 'warn';
+  label: string;
+  detail: string;
+  durationMs: number;
+  ongoing: boolean;
+}
+
+export interface TagHistorySummary {
+  uptimePercent: number | null;
+  observedMs: number;
+  upMs: number;
+  warnMs: number;
+  downMs: number;
+  unknownMs: number;
+  lastIncident: TagIncident | null;
+}
+
+export interface TagHistoryResponse {
+  tagId: string;
+  generatedAt: string;
+  entries: TagHistoryEntry[];
+  summary: TagHistorySummary;
+  retentionHours: number;
 }

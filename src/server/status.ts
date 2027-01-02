@@ -6,6 +6,7 @@ import type {
   OnePanelDisk,
 } from './onepanel.js';
 import type {
+  AlertEvent,
   ContainerOptionsResponse,
   ContainerSourceSnapshot,
   DiskMetric,
@@ -20,6 +21,9 @@ import type {
   TagStatusState,
 } from './types.js';
 import type { StatusHistory } from './history.js';
+import type { AlertLog } from './alertLog.js';
+import type { TagHistory } from './tagHistory.js';
+import { alertSettingsFrom, sendWebhook } from './webhook.js';
 
 const HOST_REFRESH_MS = 60_000;
 const HOST_RETRY_MS = 30_000;
@@ -34,7 +38,6 @@ export interface ProbeSummary {
 }
 
 export type ProbeFunction = (url: string) => Promise<ProbeSummary>;
-export type AlertEvent = 'tag_down' | 'tag_warning' | 'tag_recovered';
 
 export interface StatusServiceIntervals {
   system: number;
@@ -48,6 +51,8 @@ export interface StatusServiceOptions {
   intervals: StatusServiceIntervals;
   probe?: ProbeFunction;
   history?: StatusHistory;
+  alertLog?: AlertLog;
+  tagHistory?: TagHistory;
 }
 
 interface ProbedTarget {
@@ -749,6 +754,7 @@ export class StatusService {
     const data = this.options.store.getData();
     const webhookUrl = data.settings.alertWebhookUrl.trim();
     const statuses = this.getStatus().tags;
+    this.options.tagHistory?.recordStatuses(statuses);
     const nextStates = new Map<string, { state: TagStatusState; mode: Tag['statusMode'] }>();
 
     for (const tagStatus of statuses) {
@@ -765,11 +771,14 @@ export class StatusService {
       if (!event) {
         continue;
       }
+      if (!data.settings.alertWebhookEvents.includes(event)) {
+        continue;
+      }
       const tag = data.tabs.find((item) => item.id === tagStatus.id);
       if (!tag) {
         continue;
       }
-      void this.sendWebhook(webhookUrl, {
+      const payload = {
         event,
         at: new Date().toISOString(),
         panelTitle: data.settings.panelTitle || 'TabQuay',
@@ -783,29 +792,39 @@ export class StatusService {
           url: tagStatus.url,
           checkedAt: tagStatus.checkedAt,
         },
-      });
+      };
+      void this.deliverAlert(event, data.settings, tag, tagStatus, payload);
     }
 
     this.alertStates = nextStates;
   }
 
-  private async sendWebhook(url: string, payload: unknown): Promise<void> {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'TabQuay/2.0',
-        },
-        body: JSON.stringify(payload),
-        redirect: 'follow',
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) {
-        this.logThrottled('webhook', `状态告警 Webhook 返回 HTTP ${response.status}`);
-      }
-    } catch (error) {
-      this.logThrottled('webhook', `状态告警 Webhook 发送失败：${errorMessage(error)}`);
+  private async deliverAlert(
+    event: AlertEvent,
+    settings: Parameters<typeof alertSettingsFrom>[0],
+    tag: Tag,
+    tagStatus: TagStatus,
+    payload: unknown,
+  ): Promise<void> {
+    const result = await sendWebhook(alertSettingsFrom(settings), payload);
+    this.options.alertLog?.record({
+      at: new Date().toISOString(),
+      event,
+      tagId: tag.id,
+      tagName: tag.name,
+      state: tagStatus.state,
+      label: tagStatus.label,
+      detail: tagStatus.detail,
+      webhookUrl: settings.alertWebhookUrl,
+      ok: result.ok,
+      status: result.status,
+      error: result.error,
+    });
+    if (!result.ok) {
+      this.logThrottled(
+        'webhook',
+        result.error ?? '状态告警 Webhook 发送失败',
+      );
     }
   }
 }

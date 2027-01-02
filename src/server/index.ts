@@ -3,6 +3,9 @@ import path from 'node:path';
 import { createApp } from './app.js';
 import { AuthStore } from './auth.js';
 import { StatusHistory } from './history.js';
+import { AlertLog } from './alertLog.js';
+import { TagHistory } from './tagHistory.js';
+import { SessionStore } from './sessions.js';
 import { loadEnv } from './env.js';
 import { OnePanelClient } from './onepanel.js';
 import { StatusService } from './status.js';
@@ -13,18 +16,23 @@ function main(): void {
   const store = new ConfigStore(env.configFile);
   const auth = new AuthStore(path.join(env.dataDir, 'auth.json'), env.password);
   const history = new StatusHistory(path.join(env.dataDir, 'status-history.json'));
+  const alertLog = new AlertLog(path.join(env.dataDir, 'alert-log.json'));
+  const tagHistory = new TagHistory(path.join(env.dataDir, 'tag-history.json'));
+  const sessions = new SessionStore(path.join(env.dataDir, 'sessions.json'));
   const client = new OnePanelClient(env.onepanel);
   const status = new StatusService({
     client,
     store,
     history,
+    alertLog,
+    tagHistory,
     intervals: {
       system: env.systemPollMs,
       containers: env.containerPollMs,
       http: env.httpPollMs,
     },
   });
-  const app = createApp({ env, store, status, auth, history });
+  const app = createApp({ env, store, status, auth, history, alertLog, tagHistory, sessions });
   const indexFile = path.join(env.webDistDir, 'index.html');
 
   if (!fs.existsSync(indexFile)) {

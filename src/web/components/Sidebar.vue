@@ -45,27 +45,44 @@
           :key="group.id ?? '__ungrouped__'"
           class="side-group"
         >
-          <div v-if="group.title" class="side-group-title" :title="group.title">{{ group.title }}</div>
           <button
-            v-for="tag in group.tags"
-            :key="tag.id"
+            v-if="group.title"
             type="button"
-            class="side-item side-tag"
-            :class="{ active: activeTabId === tag.id }"
-            :aria-current="activeTabId === tag.id ? 'page' : undefined"
-            :aria-haspopup="'menu'"
-            :title="group.id && group.title ? `${group.title} / ${tag.name}` : tag.name"
-            :aria-label="group.id && group.title ? `${group.title}：${tag.name}` : tag.name"
-            @click="selectTag(tag)"
-            @contextmenu="onTagContextMenu($event, tag)"
-            @pointerdown="onTagPointerDown($event, tag)"
-            @keydown="onTagKeydown($event, tag)"
-            @dragstart.prevent
+            class="side-group-title"
+            :title="group.title"
+            :aria-expanded="!isGroupCollapsed(group.id)"
+            @click="toggleGroupCollapsed(group.id)"
           >
-            <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
-            <span class="side-tag-name">{{ tag.name }}</span>
-            <StatusDot :status="statuses[tag.id]" />
+            <ChevronRight
+              :size="12"
+              class="side-group-chevron"
+              :class="{ expanded: !isGroupCollapsed(group.id) }"
+              aria-hidden="true"
+            />
+            <span>{{ group.title }}</span>
           </button>
+          <template v-if="!isGroupCollapsed(group.id)">
+            <button
+              v-for="tag in group.tags"
+              :key="tag.id"
+              type="button"
+              class="side-item side-tag"
+              :class="{ active: activeTabId === tag.id }"
+              :aria-current="activeTabId === tag.id ? 'page' : undefined"
+              :aria-haspopup="'menu'"
+              :title="group.id && group.title ? `${group.title} / ${tag.name}` : tag.name"
+              :aria-label="group.id && group.title ? `${group.title}：${tag.name}` : tag.name"
+              @click="selectTag(tag)"
+              @contextmenu="onTagContextMenu($event, tag)"
+              @pointerdown="onTagPointerDown($event, tag)"
+              @keydown="onTagKeydown($event, tag)"
+              @dragstart.prevent
+            >
+              <TagIcon :src="tag.iconUrl" :name="tag.name" :size="28" />
+              <span class="side-tag-name">{{ tag.name }}</span>
+              <StatusDot :status="statuses[tag.id]" />
+            </button>
+          </template>
         </div>
 
         <button v-if="tabs.length === 0" type="button" class="side-empty" @click="$emit('create')">
@@ -125,11 +142,13 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
   ArrowUpRight,
+  ChevronRight,
   Copy,
   ExternalLink,
   LayoutDashboard,
   LogOut,
   Pencil,
+  Pin,
   PictureInPicture2,
   Plus,
   Settings,
@@ -139,6 +158,12 @@ import {
 import type { ContextMenuItem, Group, Tag, TagMenuAction, TagStatus } from '../types';
 import { useTagMenu } from '../useTagMenu';
 import { groupTags } from '../utils';
+import {
+  loadCollapsedGroupIds,
+  loadPinnedTagIds,
+  saveCollapsedGroupIds,
+  savePinnedTagIds,
+} from '../sidebarState';
 import BrandLogo from './BrandLogo.vue';
 import StatusDot from './StatusDot.vue';
 import TagContextMenu from './TagContextMenu.vue';
@@ -168,24 +193,41 @@ const emit = defineEmits<{
   (event: 'float', payload: { tagId: string; x: number; y: number }): void;
 }>();
 
+const collapsedGroupIds = ref<string[]>(loadCollapsedGroupIds());
+const pinnedTagIds = ref<string[]>(loadPinnedTagIds());
+
 const tagGroups = computed(() => {
-  const groups = groupTags(props.tabs, props.groups);
-  const recent = props.recentTagIds
+  const pinnedSet = new Set(pinnedTagIds.value);
+  const pinned = pinnedTagIds.value
     .map((id) => props.tabs.find((tag) => tag.id === id))
     .filter((tag): tag is Tag => Boolean(tag));
-  if (!recent.length) {
-    return groups;
+  const remaining = props.tabs.filter((tag) => !pinnedSet.has(tag.id));
+  const groups = groupTags(remaining, props.groups);
+  const recent = props.recentTagIds
+    .map((id) => props.tabs.find((tag) => tag.id === id))
+    .filter((tag): tag is Tag => tag !== undefined && !pinnedSet.has(tag.id));
+  const result: Array<{ id: string | null; title: string | null; tags: Tag[] }> = [];
+  if (pinned.length) {
+    result.push({ id: '__pinned__', title: '已固定', tags: pinned });
   }
-  return [{ id: '__recent__', title: '最近使用', tags: recent }, ...groups];
+  if (recent.length) {
+    result.push({ id: '__recent__', title: '最近使用', tags: recent });
+  }
+  result.push(...groups);
+  return result;
 });
 
-const menuItems: ContextMenuItem[] = [
-  { id: 'open', label: '打开', icon: ArrowUpRight },
-  { id: 'float', label: '悬浮打开', icon: PictureInPicture2 },
-  { id: 'new-window', label: '在新窗口打开', icon: ExternalLink },
-  { id: 'copy-link', label: '复制链接', icon: Copy },
-  { id: 'edit', label: '编辑标签', icon: Pencil, separatorBefore: true },
-];
+const menuItems = computed<ContextMenuItem[]>(() => {
+  const pinned = Boolean(tagMenu.value && pinnedTagIds.value.includes(tagMenu.value.tag.id));
+  return [
+    { id: 'open', label: '打开', icon: ArrowUpRight },
+    { id: 'float', label: '悬浮打开', icon: PictureInPicture2 },
+    { id: 'new-window', label: '在新窗口打开', icon: ExternalLink },
+    { id: 'copy-link', label: '复制链接', icon: Copy },
+    { id: 'pin', label: pinned ? '取消固定' : '固定到顶部', icon: Pin, separatorBefore: true },
+    { id: 'edit', label: '编辑标签', icon: Pencil },
+  ];
+});
 
 const {
   menu: tagMenu,
@@ -223,9 +265,36 @@ function selectTag(tag: Tag): void {
 function handleMenuSelect(action: TagMenuAction): void {
   const selectedTag = tagMenu.value?.tag;
   closeMenu();
+  if (action === 'pin' && selectedTag) {
+    togglePinnedTag(selectedTag.id);
+    return;
+  }
   if (selectedTag) {
     emit('menu-action', action, selectedTag);
   }
+}
+
+function groupStorageKey(id: string | null): string {
+  return id ?? '__ungrouped__';
+}
+
+function isGroupCollapsed(id: string | null): boolean {
+  return collapsedGroupIds.value.includes(groupStorageKey(id));
+}
+
+function toggleGroupCollapsed(id: string | null): void {
+  const key = groupStorageKey(id);
+  collapsedGroupIds.value = collapsedGroupIds.value.includes(key)
+    ? collapsedGroupIds.value.filter((item) => item !== key)
+    : [...collapsedGroupIds.value, key];
+  saveCollapsedGroupIds(collapsedGroupIds.value);
+}
+
+function togglePinnedTag(id: string): void {
+  pinnedTagIds.value = pinnedTagIds.value.includes(id)
+    ? pinnedTagIds.value.filter((item) => item !== id)
+    : [id, ...pinnedTagIds.value];
+  savePinnedTagIds(pinnedTagIds.value);
 }
 
 function removeDragListeners(): void {

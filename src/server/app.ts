@@ -9,6 +9,10 @@ import type { z } from 'zod';
 import type { AppEnv } from './env.js';
 import type { AuthStore } from './auth.js';
 import type { StatusHistory } from './history.js';
+import type { AlertLog } from './alertLog.js';
+import type { TagHistory } from './tagHistory.js';
+import type { SessionStore } from './sessions.js';
+import { alertSettingsFrom, parseWebhookHeaders, sendWebhook } from './webhook.js';
 import {
   getDashboardIcon,
   getIconifyIcon,
@@ -26,6 +30,7 @@ import {
   backgroundUpdateSchema,
   alertUpdateSchema,
   backupBundleSchema,
+  backupRestoreSchema,
   batchTagActionSchema,
   brandingUpdateSchema,
   changePasswordSchema,
@@ -50,6 +55,9 @@ interface AppDependencies {
   status: StatusService;
   auth: AuthStore;
   history: StatusHistory;
+  alertLog: AlertLog;
+  tagHistory: TagHistory;
+  sessions: SessionStore;
 }
 
 export class HttpError extends Error {
@@ -133,7 +141,7 @@ function effectiveBranding(env: AppEnv, store: ConfigStore): BrandingResponse {
 }
 
 export function createApp(deps: AppDependencies): express.Express {
-  const { env, store, status, auth, history } = deps;
+  const { env, store, status, auth, history, alertLog, tagHistory, sessions } = deps;
   const localIcons = new LocalIconStore(path.join(env.dataDir, 'icons'));
   const frameCheckCache = new Map<
     string,
@@ -182,6 +190,11 @@ export function createApp(deps: AppDependencies): express.Express {
       return false;
     }
     const age = Date.now() - issuedAt;
+    const sessionId = session.sessionId;
+    if (typeof sessionId !== 'string' || !sessions.has(sessionId, auth.sessionVersion)) {
+      return false;
+    }
+    sessions.touch(sessionId);
     return (
       age >= 0 &&
       age < SESSION_TTL_MS &&
@@ -207,6 +220,8 @@ export function createApp(deps: AppDependencies): express.Express {
                 connectSrc: ["'self'"],
                 fontSrc: ["'self'", 'data:'],
                 frameSrc: ['http:', 'https:'],
+                manifestSrc: ["'self'"],
+                workerSrc: ["'self'"],
                 formAction: ["'self'"],
                 frameAncestors: ["'self'"],
                 objectSrc: ["'none'"],
@@ -268,6 +283,16 @@ export function createApp(deps: AppDependencies): express.Express {
       }
     });
   });
+  for (const fileName of ['sw.js', 'manifest.webmanifest', 'icon-192.png']) {
+    app.get(`/${fileName}`, (_req, res) => {
+      res.setHeader('Cache-Control', fileName === 'sw.js' ? 'no-cache' : 'public, max-age=3600');
+      res.sendFile(path.join(webDistDir, fileName), (error) => {
+        if (error) {
+          res.status(404).end();
+        }
+      });
+    });
+  }
   app.get('/logo.png', (_req, res) => {
     res.sendFile(path.join(webDistDir, 'logo.png'), (error) => {
       if (error) {
@@ -411,6 +436,11 @@ export function createApp(deps: AppDependencies): express.Express {
       req.session.csrfToken = newCsrfToken();
       req.session.issuedAt = Date.now();
       req.session.authVersion = auth.sessionVersion;
+      req.session.sessionId = sessions.create({
+        userAgent: req.get('user-agent') ?? '',
+        ip: req.ip ?? '',
+        authVersion: auth.sessionVersion,
+      });
 
       const response: AuthResponse = {
         user: env.username,
@@ -466,6 +496,10 @@ export function createApp(deps: AppDependencies): express.Express {
   app.post(
     '/api/auth/logout',
     route((req, res) => {
+      const sessionId = req.session?.sessionId;
+      if (typeof sessionId === 'string') {
+        sessions.remove(sessionId);
+      }
       req.session = null;
       res.json({ ok: true });
     }),
@@ -484,6 +518,11 @@ export function createApp(deps: AppDependencies): express.Express {
       const sessionVersion = auth.setPassword(input.newPassword);
       if (req.session) {
         req.session.authVersion = sessionVersion;
+        const sessionId = req.session.sessionId;
+        if (typeof sessionId === 'string') {
+          sessions.removeOthers(sessionId);
+          sessions.setAuthVersion(sessionId, sessionVersion);
+        }
         req.session.csrfToken = newCsrfToken();
       }
       res.json({
@@ -498,7 +537,41 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/auth/logout-all',
     route((req, res) => {
       auth.invalidateSessions();
+      sessions.clear();
       req.session = null;
+      res.json({ ok: true });
+    }),
+  );
+
+  app.get(
+    '/api/auth/sessions',
+    route((req, res) => {
+      const currentId = req.session?.sessionId;
+      const list = sessions
+        .list()
+        .filter((record) => record.authVersion === auth.sessionVersion)
+        .map((record) => ({
+          id: record.id,
+          createdAt: record.createdAt,
+          lastSeenAt: record.lastSeenAt,
+          userAgent: record.userAgent,
+          ip: record.ip,
+          current: record.id === currentId,
+        }));
+      res.json({ sessions: list });
+    }),
+  );
+
+  app.delete(
+    '/api/auth/sessions/:id',
+    route((req, res) => {
+      const id = routeParam(req, 'id');
+      if (id === req.session?.sessionId) {
+        throw new HttpError(400, '当前会话请使用退出登录');
+      }
+      if (!sessions.remove(id)) {
+        throw new HttpError(404, '会话不存在');
+      }
       res.json({ ok: true });
     }),
   );
@@ -734,7 +807,8 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/admin/backup/restore',
     restoreJsonBody,
     route((req, res) => {
-      const bundle = parseOrThrow(backupBundleSchema, req.body, '备份文件');
+      const request = parseOrThrow(backupRestoreSchema, req.body, '备份文件');
+      const bundle = request.bundle;
       const groupIds = new Set(bundle.data.groups.map((group) => group.id));
       for (const tag of bundle.data.tabs) {
         if (tag.groupId && !groupIds.has(tag.groupId)) {
@@ -758,12 +832,18 @@ export function createApp(deps: AppDependencies): express.Express {
         for (const [fileName, buffer] of decodedIcons) {
           localIcons.restore(fileName, buffer);
         }
-        store.replaceData(bundle.data);
+        if (request.mode === 'merge') {
+          store.mergeData(bundle.data);
+        } else {
+          store.replaceData(bundle.data);
+        }
       } catch (error) {
         throw new HttpError(400, error instanceof Error ? error.message : '恢复备份失败');
       }
       status.handleConfigChanged();
-      localIcons.removeUnreferenced(referencedLocalIcons());
+      if (request.mode === 'replace') {
+        localIcons.removeUnreferenced(referencedLocalIcons());
+      }
       res.json({ ok: true });
     }),
   );
@@ -800,8 +880,72 @@ export function createApp(deps: AppDependencies): express.Express {
     '/api/settings/alerts',
     route((req, res) => {
       const input = parseOrThrow(alertUpdateSchema, req.body, '告警设置');
-      const settings = store.setAlertWebhook(input.alertWebhookUrl);
-      res.json({ alertWebhookUrl: settings.alertWebhookUrl });
+      try {
+        parseWebhookHeaders(input.alertWebhookHeaders);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : '自定义请求头格式错误');
+      }
+      const settings = store.setAlertWebhook(
+        input.alertWebhookUrl,
+        input.alertWebhookToken,
+        input.alertWebhookHeaders,
+        input.alertWebhookEvents,
+      );
+      res.json({
+        alertWebhookUrl: settings.alertWebhookUrl,
+        alertWebhookToken: settings.alertWebhookToken,
+        alertWebhookHeaders: settings.alertWebhookHeaders,
+        alertWebhookEvents: settings.alertWebhookEvents,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/alerts/test',
+    route(async (_req, res) => {
+      const settings = store.getSettings();
+      if (!settings.alertWebhookUrl.trim()) {
+        throw new HttpError(400, '请先保存 Webhook URL');
+      }
+      const payload = {
+        event: 'test',
+        at: new Date().toISOString(),
+        panelTitle: settings.panelTitle || env.panelTitle,
+        message: 'TabQuay 状态告警测试',
+      };
+      const result = await sendWebhook(alertSettingsFrom(settings), payload);
+      alertLog.record({
+        at: new Date().toISOString(),
+        event: 'test',
+        tagId: null,
+        tagName: null,
+        state: null,
+        label: null,
+        detail: '手动测试 Webhook',
+        webhookUrl: settings.alertWebhookUrl,
+        ok: result.ok,
+        status: result.status,
+        error: result.error,
+      });
+      res.json(result);
+    }),
+  );
+
+  app.get(
+    '/api/admin/alerts/log',
+    route((_req, res) => {
+      res.json({ entries: alertLog.getEntries().slice(-100).reverse() });
+    }),
+  );
+
+  app.get(
+    '/api/admin/tags/:id/status-history',
+    route((req, res) => {
+      const id = routeParam(req, 'id');
+      if (!store.getTag(id)) {
+        throw new HttpError(404, '标签不存在');
+      }
+      res.json(tagHistory.getTagHistory(id));
     }),
   );
 
@@ -894,7 +1038,7 @@ export function createApp(deps: AppDependencies): express.Express {
     route((req, res) => {
       const input = parseOrThrow(groupInputSchema, req.body, '分组');
       try {
-        const group = store.createGroup(input.name);
+        const group = store.createGroup(input.name, input.openMode);
         res.status(201).json(group);
       } catch (error) {
         throw new HttpError(400, error instanceof Error ? error.message : '创建分组失败');
@@ -911,7 +1055,7 @@ export function createApp(deps: AppDependencies): express.Express {
       }
       const input = parseOrThrow(groupInputSchema, req.body, '分组');
       try {
-        const group = store.updateGroup(id, input.name);
+        const group = store.updateGroup(id, input.name, input.openMode);
         res.json(group);
       } catch (error) {
         throw new HttpError(400, error instanceof Error ? error.message : '更新分组失败');

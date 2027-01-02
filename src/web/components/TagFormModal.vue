@@ -106,6 +106,19 @@
                 <span v-if="errors.groupId" class="field-error">{{ errors.groupId }}</span>
               </label>
 
+              <label class="field field--full">
+                <span>打开方式 <em>可选</em></span>
+                <select v-model="form.openMode" :disabled="saving">
+                  <option value="inherit">跟随分组</option>
+                  <option value="iframe">在面板中打开</option>
+                  <option value="new-window">始终在新窗口打开</option>
+                  <option value="auto">跨站时自动新窗口</option>
+                </select>
+                <span class="field-hint">
+                  跟随分组时使用分组默认方式；跨站自动会在目标站点与面板不同站时改在新窗口打开，减少 iframe 登录失败。
+                </span>
+              </label>
+
               <label class="field field--full" :class="{ 'has-error': errors.urlPrimary }">
                 <span>主线路 URL <em>必填</em></span>
                 <input
@@ -271,6 +284,7 @@ import {
   X,
 } from '@lucide/vue';
 import { api, ApiError } from '../api';
+import { showToast } from '../toast';
 import type { Group, LocalIconCandidate, OnePanelContainerOption, Tag, TagInput } from '../types';
 import { isHttpUrl } from '../utils';
 import IconCandidateModal from './IconCandidateModal.vue';
@@ -314,6 +328,7 @@ const form = reactive<TagInput>({
   urlBackup: '',
   statusMode: 'none',
   containers: [],
+  openMode: 'inherit',
 });
 const errors = reactive<Record<string, string>>({});
 const manualContainers = ref('');
@@ -365,6 +380,7 @@ function resetForm(): void {
     form.urlBackup = props.editing.urlBackup;
     form.statusMode = props.editing.statusMode;
     form.containers = [...props.editing.containers];
+    form.openMode = props.editing.openMode ?? 'inherit';
   } else {
     form.name = '';
     form.groupId =
@@ -376,6 +392,7 @@ function resetForm(): void {
     form.urlBackup = '';
     form.statusMode = 'none';
     form.containers = [];
+    form.openMode = 'inherit';
   }
 }
 
@@ -437,6 +454,7 @@ function submit(): void {
     urlBackup: form.urlBackup.trim(),
     statusMode: form.statusMode,
     containers: form.statusMode === 'onepanel' ? collectContainers() : [],
+    openMode: form.openMode,
   });
 }
 
@@ -524,6 +542,7 @@ async function fetchIconFromTagUrl(): Promise<void> {
   const url = form.urlPrimary.trim();
   if (!isHttpUrl(url)) {
     iconActionError.value = '请先填写有效的主线路 URL';
+    showToast(iconActionError.value, 'error');
     return;
   }
   iconActionError.value = '';
@@ -546,6 +565,7 @@ async function fetchIconFromTagUrl(): Promise<void> {
     }
   } catch (caught) {
     iconActionError.value = iconOperationError(caught, '获取标签图标失败');
+    showToast(iconActionError.value, 'error');
   } finally {
     iconBusy.value = false;
     iconBusyAction.value = null;

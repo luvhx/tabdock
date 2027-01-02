@@ -3,7 +3,16 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { legacyPanelDataSchema, panelDataSchema } from './schemas.js';
-import type { Group, LineMode, PanelData, Settings, Tag, TagInput } from './types.js';
+import type {
+  AlertEvent,
+  Group,
+  LineMode,
+  OpenMode,
+  PanelData,
+  Settings,
+  Tag,
+  TagInput,
+} from './types.js';
 
 const MAX_TAGS = 500;
 const MAX_GROUPS = 200;
@@ -22,7 +31,7 @@ function migrationData(data: LegacyPanelData): PanelData {
       if (!groupId) {
         groupId = randomUUID();
         groupIds.set(groupName, groupId);
-        groups.push({ id: groupId, name: groupName });
+        groups.push({ id: groupId, name: groupName, openMode: 'iframe' });
       }
     }
     const { group: _legacyGroup, ...rest } = tag;
@@ -51,6 +60,9 @@ function defaultData(): PanelData {
       panelTitle: '',
       logoUrl: '',
       alertWebhookUrl: '',
+      alertWebhookToken: '',
+      alertWebhookHeaders: '',
+      alertWebhookEvents: ['tag_down', 'tag_warning', 'tag_recovered'],
     },
     groups: [],
     tabs: [],
@@ -69,6 +81,7 @@ function normalizedInput(input: TagInput): TagInput {
       input.statusMode === 'onepanel'
         ? [...new Set(input.containers.map((name) => name.trim()).filter(Boolean))]
         : [],
+    openMode: input.openMode ?? 'inherit',
   };
 }
 
@@ -144,6 +157,40 @@ export class ConfigStore {
       }
     }
     this.commit(structuredClone(data));
+    return this.getData();
+  }
+
+  mergeData(data: PanelData): PanelData {
+    const next = structuredClone(this.data);
+    for (const group of data.groups) {
+      const index = next.groups.findIndex((item) => item.id === group.id);
+      if (index >= 0) {
+        next.groups[index] = structuredClone(group);
+      } else {
+        next.groups.push(structuredClone(group));
+      }
+    }
+    for (const tag of data.tabs) {
+      const index = next.tabs.findIndex((item) => item.id === tag.id);
+      if (index >= 0) {
+        next.tabs[index] = structuredClone(tag);
+      } else {
+        next.tabs.push(structuredClone(tag));
+      }
+    }
+    if (next.tabs.length > MAX_TAGS) {
+      throw new Error(`合并后标签数量超过上限（${MAX_TAGS}）`);
+    }
+    if (next.groups.length > MAX_GROUPS) {
+      throw new Error(`合并后分组数量超过上限（${MAX_GROUPS}）`);
+    }
+    const groupIds = new Set(next.groups.map((group) => group.id));
+    for (const tag of next.tabs) {
+      if (tag.groupId && !groupIds.has(tag.groupId)) {
+        throw new Error(`标签 ${tag.name} 引用了不存在的分组`);
+      }
+    }
+    this.commit(next);
     return this.getData();
   }
 
@@ -286,7 +333,7 @@ export class ConfigStore {
     return structuredClone(next.tabs);
   }
 
-  createGroup(name: string): Group {
+  createGroup(name: string, openMode: OpenMode = 'iframe'): Group {
     if (this.data.groups.length >= MAX_GROUPS) {
       throw new Error(`分组数量已达到上限（${MAX_GROUPS}）`);
     }
@@ -301,14 +348,14 @@ export class ConfigStore {
       throw new Error('分组名称已存在');
     }
 
-    const group: Group = { id: randomUUID(), name: normalized };
+    const group: Group = { id: randomUUID(), name: normalized, openMode };
     const next = structuredClone(this.data);
     next.groups.push(group);
     this.commit(next);
     return structuredClone(group);
   }
 
-  updateGroup(id: string, name: string): Group {
+  updateGroup(id: string, name: string, openMode?: OpenMode): Group {
     const index = this.data.groups.findIndex((item) => item.id === id);
     if (index === -1) {
       throw new Error('分组不存在');
@@ -330,6 +377,9 @@ export class ConfigStore {
       throw new Error('分组不存在');
     }
     group.name = normalized;
+    if (openMode) {
+      group.openMode = openMode;
+    }
     this.commit(next);
     return structuredClone(group);
   }
@@ -392,9 +442,17 @@ export class ConfigStore {
     return structuredClone(next.settings);
   }
 
-  setAlertWebhook(alertWebhookUrl: string): Settings {
+  setAlertWebhook(
+    alertWebhookUrl: string,
+    alertWebhookToken = '',
+    alertWebhookHeaders = '',
+    alertWebhookEvents: AlertEvent[] = ['tag_down', 'tag_warning', 'tag_recovered'],
+  ): Settings {
     const next = structuredClone(this.data);
     next.settings.alertWebhookUrl = alertWebhookUrl.trim();
+    next.settings.alertWebhookToken = alertWebhookToken.trim();
+    next.settings.alertWebhookHeaders = alertWebhookHeaders.trim();
+    next.settings.alertWebhookEvents = [...alertWebhookEvents];
     this.commit(next);
     return structuredClone(next.settings);
   }

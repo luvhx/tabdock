@@ -30,7 +30,7 @@
       :mobile-open="mobileOpen"
       :collapsed="sidebarCollapsed"
       :recent-tag-ids="recentTagIds"
-      @select="selectTab"
+      @select="openTagDefault"
       @create="openTagCreate"
       @menu-action="handleTagMenuAction"
       @float="handleSidebarFloat"
@@ -176,7 +176,7 @@
           :system="systemSnapshot"
           :containers="containersSnapshot"
           :line-mode="lineMode"
-          @open-tab="selectTab"
+          @open-tab="openTagDefault"
           @menu-action="handleTagMenuAction"
         />
 
@@ -224,7 +224,7 @@
     :groups="groups"
     :recent-tag-ids="recentTagIds"
     @close="commandPaletteOpen = false"
-    @open-tab="selectTab"
+    @open-tab="openTagDefault"
     @float-tab="openFloatingWindow"
     @edit-tab="handlePaletteEdit"
     @command="handlePaletteCommand"
@@ -309,6 +309,7 @@ import {
   writeLastTagId,
 } from '../navigationState';
 import { persistFloatingWindows } from '../floatingPreferences';
+import { shouldOpenTagExternally } from '../openMode';
 import {
   crossSiteHintKey,
   isCrossSiteUrl,
@@ -704,6 +705,23 @@ function selectTab(id: string | null): void {
   mobileOpen.value = false;
 }
 
+function openTagDefault(id: string | null): void {
+  if (!id) {
+    selectTab(null);
+    return;
+  }
+  const tag = tabs.value.find((item) => item.id === id);
+  if (!tag) {
+    return;
+  }
+  mobileOpen.value = false;
+  if (shouldOpenTagExternally(tag, groups.value, lineMode.value, window.location.origin)) {
+    openExternalTag(tag);
+    return;
+  }
+  selectTab(id);
+}
+
 function recordRecentTag(id: string): void {
   recentTagIds.value = rememberRecentTag(id, recentTagIds.value);
 }
@@ -972,6 +990,51 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     commandPaletteOpen.value = !commandPaletteOpen.value;
+    return;
+  }
+  if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) {
+    return;
+  }
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+    return;
+  }
+  if (commandPaletteOpen.value || editModalOpen.value) {
+    return;
+  }
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    switchRelativeTag(event.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
+  const numberKey = /^Digit([1-9])$/.exec(event.code);
+  if (numberKey) {
+    const ordered = orderedNavigationTabs();
+    const tag = ordered[Number(numberKey[1]) - 1];
+    if (tag) {
+      event.preventDefault();
+      openTagDefault(tag.id);
+    }
+  }
+}
+
+function switchRelativeTag(delta: number): void {
+  const ordered = orderedNavigationTabs();
+  if (!ordered.length) {
+    return;
+  }
+  const currentIndex = selectedTab.value
+    ? ordered.findIndex((tag) => tag.id === selectedTab.value?.id)
+    : -1;
+  const nextIndex =
+    currentIndex < 0
+      ? delta > 0
+        ? 0
+        : ordered.length - 1
+      : (currentIndex + delta + ordered.length) % ordered.length;
+  const tag = ordered[nextIndex];
+  if (tag) {
+    openTagDefault(tag.id);
   }
 }
 
@@ -986,7 +1049,7 @@ async function copyTagLink(tag: Tag): Promise<void> {
 
 function handleTagMenuAction(action: TagMenuAction, tag: Tag): void {
   if (action === 'open') {
-    selectTab(tag.id);
+    openTagDefault(tag.id);
   } else if (action === 'float') {
     mobileOpen.value = false;
     openFloatingWindow(tag.id);

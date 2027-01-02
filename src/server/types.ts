@@ -1,10 +1,14 @@
 export type LineMode = 'primary' | 'backup';
 export type StatusMode = 'none' | 'onepanel' | 'http';
+export type OpenMode = 'iframe' | 'new-window' | 'auto';
+export type TagOpenMode = 'inherit' | OpenMode;
+export type AlertEvent = 'tag_down' | 'tag_warning' | 'tag_recovered';
 export type TagStatusState = 'up' | 'warn' | 'down' | 'unknown' | 'none';
 
 export interface Group {
   id: string;
   name: string;
+  openMode: OpenMode;
 }
 
 export interface Tag {
@@ -16,6 +20,7 @@ export interface Tag {
   urlBackup: string;
   statusMode: StatusMode;
   containers: string[];
+  openMode: TagOpenMode;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,6 +33,7 @@ export interface TagInput {
   urlBackup: string;
   statusMode: StatusMode;
   containers: string[];
+  openMode: TagOpenMode;
 }
 
 export interface Settings {
@@ -36,6 +42,9 @@ export interface Settings {
   panelTitle: string;
   logoUrl: string;
   alertWebhookUrl: string;
+  alertWebhookToken: string;
+  alertWebhookHeaders: string;
+  alertWebhookEvents: AlertEvent[];
 }
 
 export interface PanelData {

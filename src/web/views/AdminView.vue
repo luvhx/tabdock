@@ -166,6 +166,16 @@
                 aria-label="新分组名称"
                 :disabled="groupBusy"
               />
+              <select
+                v-model="newGroupOpenMode"
+                class="group-create-mode"
+                aria-label="分组默认打开方式"
+                :disabled="groupBusy"
+              >
+                <option value="iframe">面板内打开</option>
+                <option value="new-window">新窗口打开</option>
+                <option value="auto">跨站自动新窗口</option>
+              </select>
               <button
                 type="submit"
                 class="btn btn-secondary btn-sm"
@@ -232,11 +242,27 @@
                       @keydown.enter.prevent="saveGroupEdit(section.group)"
                       @keydown.esc.prevent="cancelGroupEdit"
                     />
+                    <select
+                      v-model="editingGroupOpenMode"
+                      class="admin-group-mode"
+                      aria-label="分组默认打开方式"
+                      :disabled="groupBusy"
+                    >
+                      <option value="iframe">面板内</option>
+                      <option value="new-window">新窗口</option>
+                      <option value="auto">跨站自动</option>
+                    </select>
                   </template>
                   <strong v-else>{{ section.title }}</strong>
                 </div>
 
                 <span class="admin-group-count">{{ section.tags.length }} 个标签</span>
+                <span
+                  v-if="section.group && section.group.openMode !== 'iframe'"
+                  class="admin-group-mode-badge"
+                >
+                  {{ section.group.openMode === 'new-window' ? '新窗口' : '跨站自动' }}
+                </span>
 
                 <div v-if="section.group" class="admin-group-actions">
                   <button
@@ -372,6 +398,15 @@
                   </div>
 
                   <div class="admin-row-actions">
+                    <button
+                      type="button"
+                      class="icon-button"
+                      title="状态历史"
+                      aria-label="状态历史"
+                      @click="openTagHistory(tag)"
+                    >
+                      <Clock3 :size="17" />
+                    </button>
                     <button type="button" class="icon-button" title="编辑" aria-label="编辑" @click="openEdit(tag)">
                       <Pencil :size="17" />
                     </button>
@@ -409,6 +444,13 @@
               <h2>备份与恢复</h2>
             </div>
             <p>导出标签、分组、外观设置和本地图标；恢复会覆盖当前配置和本地图标。</p>
+            <label class="admin-backup-mode">
+              <span>导入方式</span>
+              <select v-model="backupMode" aria-label="备份导入方式" :disabled="backupBusy">
+                <option value="replace">覆盖当前配置</option>
+                <option value="merge">合并导入（保留当前设置）</option>
+              </select>
+            </label>
             <div class="admin-setting-actions">
               <button type="button" class="btn btn-secondary btn-sm" :disabled="backupBusy" @click="exportBackup">
                 <Download :size="15" />
@@ -445,8 +487,59 @@
               <button type="submit" class="btn btn-primary btn-sm" :disabled="alertSaving">
                 保存
               </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="alertSaving || alertTesting"
+                @click="testAlertWebhook"
+              >
+                <Loader2 v-if="alertTesting" :size="14" class="spin" />
+                发送测试
+              </button>
             </form>
+            <div class="admin-alert-fields">
+              <input
+                v-model="alertWebhookTokenInput"
+                type="password"
+                autocomplete="off"
+                placeholder="Bearer Token（可选）"
+                aria-label="Webhook Bearer Token"
+                :disabled="alertSaving"
+              />
+              <textarea
+                v-model="alertWebhookHeadersInput"
+                rows="2"
+                placeholder="自定义请求头（可选，每行一个：Name: Value）"
+                aria-label="Webhook 自定义请求头"
+                :disabled="alertSaving"
+              ></textarea>
+            </div>
+            <div class="admin-alert-events" aria-label="触发告警的事件">
+              <label><input v-model="alertWebhookEventsInput" type="checkbox" value="tag_down" /> 异常</label>
+              <label><input v-model="alertWebhookEventsInput" type="checkbox" value="tag_warning" /> 警告</label>
+              <label><input v-model="alertWebhookEventsInput" type="checkbox" value="tag_recovered" /> 恢复</label>
+            </div>
             <p v-if="alertError" class="form-error" role="alert">{{ alertError }}</p>
+            <div class="admin-alert-log">
+              <div class="admin-log-head">
+                <span>最近告警事件</span>
+                <button type="button" class="field-action" :disabled="alertLogLoading" @click="loadAlertLog">
+                  刷新
+                </button>
+              </div>
+              <p v-if="alertLogLoading">正在读取告警记录…</p>
+              <p v-else-if="!alertLogEntries.length">暂无记录</p>
+              <ul v-else>
+                <li v-for="entry in alertLogEntries" :key="`${entry.at}-${entry.event}-${entry.tagId}`">
+                  <span>{{ formatTimestamp(entry.at) }}</span>
+                  <span>{{ alertEventLabel(entry.event) }}</span>
+                  <strong v-if="entry.tagName">{{ entry.tagName }}</strong>
+                  <span :class="{ 'is-failed': !entry.ok }">
+                    {{ entry.ok ? `成功${entry.status ? ` ${entry.status}` : ''}` : '失败' }}
+                  </span>
+                </li>
+              </ul>
+            </div>
           </article>
 
           <article class="admin-setting-card">
@@ -485,6 +578,36 @@
             <button type="button" class="btn btn-danger btn-sm" :disabled="passwordSaving" @click="logoutAll">
               退出所有会话
             </button>
+            <div class="admin-session-panel">
+              <div class="admin-log-head">
+                <span>活动会话</span>
+                <button type="button" class="field-action" :disabled="sessionsLoading" @click="loadSessions">
+                  刷新
+                </button>
+              </div>
+              <p v-if="sessionsLoading">正在读取会话…</p>
+              <p v-else-if="!sessions.length">暂无会话记录</p>
+              <div v-else class="admin-session-list">
+                <div v-for="item in sessions" :key="item.id" class="admin-session-item">
+                  <div class="admin-session-copy">
+                    <strong>
+                      {{ sessionDeviceLabel(item.userAgent) }}
+                      <span v-if="item.current" class="admin-session-current">当前</span>
+                    </strong>
+                    <small>登录于 {{ sessionTime(item.createdAt) }} · 最近活动 {{ sessionTime(item.lastSeenAt) }}</small>
+                    <small v-if="item.ip">{{ item.ip }}</small>
+                  </div>
+                  <button
+                    v-if="!item.current"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    @click="revokeSession(item)"
+                  >
+                    退出
+                  </button>
+                </div>
+              </div>
+            </div>
           </article>
         </section>
       </template>
@@ -514,6 +637,12 @@
       @close="closeAdminTagMenu"
       @select="handleAdminTagMenuSelect"
     />
+
+    <TagStatusHistoryModal
+      :open="tagHistoryOpen"
+      :tag="tagHistoryTag"
+      @close="closeTagHistory"
+    />
   </div>
 </template>
 
@@ -526,6 +655,7 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Clock3,
   Copy,
   Download,
   ExternalLink,
@@ -547,12 +677,17 @@ import { syncServerBackground } from '../backgroundSync';
 import { useBranding } from '../branding';
 import { showToast } from '../toast';
 import type {
+  AlertEvent,
+  AlertLogEntry,
+  AuthSession,
   BackupBundle,
+  BackupRestoreMode,
   BootstrapResponse,
   ContextMenuItem,
   ContainerOptionsResponse,
   Group,
   LineMode,
+  OpenMode,
   StatusMode,
   StatusResponse,
   Tag,
@@ -561,10 +696,12 @@ import type {
 } from '../types';
 import { copyToClipboard, currentTagUrl, formatTimestamp } from '../utils';
 import { useTagMenu } from '../useTagMenu';
+import { shouldOpenTagExternally } from '../openMode';
 import BrandLogo from '../components/BrandLogo.vue';
 import TagContextMenu from '../components/TagContextMenu.vue';
 import TagFormModal from '../components/TagFormModal.vue';
 import TagIcon from '../components/TagIcon.vue';
+import TagStatusHistoryModal from '../components/TagStatusHistoryModal.vue';
 import ThemeMenu from '../components/ThemeMenu.vue';
 import { useSortableDrag } from '../useSortableDrag';
 
@@ -596,22 +733,39 @@ const containersLoading = ref(false);
 const containerResponse = ref<ContainerOptionsResponse | null>(null);
 const groupListRef = ref<HTMLElement | null>(null);
 const newGroupName = ref('');
+const newGroupOpenMode = ref<OpenMode>('iframe');
 const editingGroupId = ref<string | null>(null);
 const editingGroupName = ref('');
+const editingGroupOpenMode = ref<OpenMode>('iframe');
 const selectionMode = ref(false);
 const selectedTagIds = ref<string[]>([]);
 const bulkGroupId = ref('');
 const bulkBusy = ref(false);
 const backupBusy = ref(false);
 const backupError = ref('');
+const backupMode = ref<BackupRestoreMode>('replace');
 const alertWebhookInput = ref('');
+const alertWebhookTokenInput = ref('');
+const alertWebhookHeadersInput = ref('');
+const alertWebhookEventsInput = ref<AlertEvent[]>([
+  'tag_down',
+  'tag_warning',
+  'tag_recovered',
+]);
 const alertSaving = ref(false);
 const alertError = ref('');
+const alertTesting = ref(false);
+const alertLogEntries = ref<AlertLogEntry[]>([]);
+const alertLogLoading = ref(false);
+const sessions = ref<AuthSession[]>([]);
+const sessionsLoading = ref(false);
 const currentPassword = ref('');
 const newPassword = ref('');
 const confirmPassword = ref('');
 const passwordSaving = ref(false);
 const passwordError = ref('');
+const tagHistoryOpen = ref(false);
+const tagHistoryTag = ref<Tag | null>(null);
 let statusTimer: number | undefined;
 
 const tabs = computed(() => bootstrap.value?.tabs ?? []);
@@ -689,7 +843,11 @@ function handleAdminTagMenuSelect(action: TagMenuAction): void {
     return;
   }
   if (action === 'open') {
-    void router.push({ path: '/', query: { tab: tag.id } });
+    if (shouldOpenTagExternally(tag, groups.value, adminLineMode.value, window.location.origin)) {
+      window.open(currentTagUrl(tag, adminLineMode.value), '_blank', 'noopener,noreferrer');
+    } else {
+      void router.push({ path: '/', query: { tab: tag.id } });
+    }
   } else if (action === 'float') {
     void router.push({ path: '/', query: { float: tag.id } });
   } else if (action === 'new-window') {
@@ -900,6 +1058,13 @@ async function loadInitial(): Promise<void> {
     const response = await api.getBootstrap();
     bootstrap.value = response;
     alertWebhookInput.value = response.settings.alertWebhookUrl ?? '';
+    alertWebhookTokenInput.value = response.settings.alertWebhookToken ?? '';
+    alertWebhookHeadersInput.value = response.settings.alertWebhookHeaders ?? '';
+    alertWebhookEventsInput.value = response.settings.alertWebhookEvents ?? [
+      'tag_down',
+      'tag_warning',
+      'tag_recovered',
+    ];
     setBranding({ panelTitle: response.panelTitle, logoUrl: response.logoUrl });
     void syncServerBackground(response.settings.backgroundUrl);
     document.title = `标签管理 · ${response.panelTitle}`;
@@ -916,6 +1081,100 @@ async function loadInitial(): Promise<void> {
   }
   if (!loadError.value) {
     applyEditQuery();
+    void loadAlertLog();
+    void loadSessions();
+  }
+}
+
+async function loadAlertLog(): Promise<void> {
+  alertLogLoading.value = true;
+  try {
+    const response = await api.getAlertLog();
+    alertLogEntries.value = response.entries;
+  } catch {
+    // The log is secondary; keep the settings usable if it cannot be loaded.
+  } finally {
+    alertLogLoading.value = false;
+  }
+}
+
+async function loadSessions(): Promise<void> {
+  sessionsLoading.value = true;
+  try {
+    const response = await api.getSessions();
+    sessions.value = response.sessions;
+  } catch {
+    // Session metadata is best-effort.
+  } finally {
+    sessionsLoading.value = false;
+  }
+}
+
+function sessionDeviceLabel(userAgent: string): string {
+  const lower = userAgent.toLowerCase();
+  const browser = lower.includes('edg/')
+    ? 'Edge'
+    : lower.includes('firefox')
+      ? 'Firefox'
+      : lower.includes('chrome')
+        ? 'Chrome'
+        : lower.includes('safari')
+          ? 'Safari'
+          : '浏览器';
+  const system = lower.includes('android')
+    ? 'Android'
+    : lower.includes('iphone') || lower.includes('ipad')
+      ? 'iOS'
+      : lower.includes('windows')
+        ? 'Windows'
+        : lower.includes('mac os')
+          ? 'macOS'
+          : lower.includes('linux')
+            ? 'Linux'
+            : '未知系统';
+  return `${browser} · ${system}`;
+}
+
+function sessionTime(timestamp: number): string {
+  return formatTimestamp(new Date(timestamp).toISOString());
+}
+
+function openTagHistory(tag: Tag): void {
+  tagHistoryTag.value = tag;
+  tagHistoryOpen.value = true;
+}
+
+function closeTagHistory(): void {
+  tagHistoryOpen.value = false;
+  tagHistoryTag.value = null;
+}
+
+function alertEventLabel(event: AlertLogEntry['event']): string {
+  if (event === 'tag_down') {
+    return '异常';
+  }
+  if (event === 'tag_warning') {
+    return '警告';
+  }
+  if (event === 'tag_recovered') {
+    return '恢复';
+  }
+  return '测试';
+}
+
+async function revokeSession(session: AuthSession): Promise<void> {
+  if (session.current) {
+    return;
+  }
+  if (!window.confirm('确定退出该设备的登录会话吗？')) {
+    return;
+  }
+  try {
+    await api.revokeSession(session.id);
+    await loadSessions();
+    showToast('已退出该设备会话', 'success');
+  } catch (caught) {
+    pageError.value = errorMessage(caught);
   }
 }
 
@@ -1131,14 +1390,32 @@ async function importBackup(event: Event): Promise<void> {
   if (!file) {
     return;
   }
-  if (!window.confirm('恢复备份会覆盖当前标签、分组、设置和本地图标，确定继续吗？')) {
+  let parsed: BackupBundle;
+  try {
+    parsed = JSON.parse(await file.text()) as BackupBundle;
+  } catch {
+    backupError.value = '备份文件不是有效的 JSON';
+    return;
+  }
+  const backupTabs = parsed.data?.tabs?.length ?? 0;
+  const backupGroups = parsed.data?.groups?.length ?? 0;
+  const backupIcons = Object.keys(parsed.icons ?? {}).length;
+  const modeLabel = backupMode.value === 'merge' ? '合并导入' : '覆盖式恢复';
+  const modeDescription =
+    backupMode.value === 'merge'
+      ? '合并导入会保留当前设置，并用备份中的标签、分组更新或补充当前配置。'
+      : '覆盖式恢复会用备份替换当前设置、标签、分组和本地图标。';
+  if (
+    !window.confirm(
+      `${modeLabel}将处理备份中的 ${backupTabs} 个标签、${backupGroups} 个分组、${backupIcons} 个本地图标；当前有 ${tabs.value.length} 个标签、${groups.value.length} 个分组。\n\n${modeDescription}\n\n确定继续吗？`,
+    )
+  ) {
     return;
   }
   backupBusy.value = true;
   backupError.value = '';
   try {
-    const parsed = JSON.parse(await file.text()) as BackupBundle;
-    await api.restoreBackup(parsed);
+    await api.restoreBackup(parsed, backupMode.value);
     window.location.reload();
   } catch (caught) {
     backupError.value = errorMessage(caught);
@@ -1146,26 +1423,60 @@ async function importBackup(event: Event): Promise<void> {
   }
 }
 
-async function saveAlertWebhook(): Promise<void> {
+async function saveAlertWebhook(): Promise<boolean> {
   if (alertSaving.value) {
-    return;
+    return false;
   }
   alertSaving.value = true;
   alertError.value = '';
   try {
-    const response = await api.setAlertWebhook(alertWebhookInput.value.trim());
+    const response = await api.setAlertWebhook({
+      alertWebhookUrl: alertWebhookInput.value.trim(),
+      alertWebhookToken: alertWebhookTokenInput.value.trim(),
+      alertWebhookHeaders: alertWebhookHeadersInput.value.trim(),
+      alertWebhookEvents: [...alertWebhookEventsInput.value],
+    });
     if (bootstrap.value) {
       bootstrap.value = {
         ...bootstrap.value,
-        settings: { ...bootstrap.value.settings, alertWebhookUrl: response.alertWebhookUrl },
+        settings: { ...bootstrap.value.settings, ...response },
       };
     }
     alertWebhookInput.value = response.alertWebhookUrl;
+    alertWebhookTokenInput.value = response.alertWebhookToken;
+    alertWebhookHeadersInput.value = response.alertWebhookHeaders;
+    alertWebhookEventsInput.value = [...response.alertWebhookEvents];
     showToast('告警设置已保存', 'success');
+    return true;
+  } catch (caught) {
+    alertError.value = errorMessage(caught);
+    return false;
+  } finally {
+    alertSaving.value = false;
+  }
+}
+
+async function testAlertWebhook(): Promise<void> {
+  if (alertTesting.value || alertSaving.value) {
+    return;
+  }
+  alertError.value = '';
+  if (!(await saveAlertWebhook())) {
+    return;
+  }
+  alertTesting.value = true;
+  try {
+    const result = await api.testAlertWebhook();
+    if (result.ok) {
+      showToast('测试告警已发送', 'success');
+    } else {
+      alertError.value = result.error ?? '测试告警发送失败';
+    }
+    await loadAlertLog();
   } catch (caught) {
     alertError.value = errorMessage(caught);
   } finally {
-    alertSaving.value = false;
+    alertTesting.value = false;
   }
 }
 
@@ -1188,6 +1499,7 @@ async function changePassword(): Promise<void> {
     currentPassword.value = '';
     newPassword.value = '';
     confirmPassword.value = '';
+    void loadSessions();
     showToast('密码已修改，其他设备上的会话已失效', 'success');
   } catch (caught) {
     passwordError.value = errorMessage(caught);
@@ -1298,7 +1610,7 @@ async function createGroup(): Promise<void> {
   groupBusy.value = true;
   pageError.value = '';
   try {
-    const group = await api.createGroup(name);
+    const group = await api.createGroup(name, newGroupOpenMode.value);
     if (bootstrap.value) {
       bootstrap.value = {
         ...bootstrap.value,
@@ -1306,6 +1618,7 @@ async function createGroup(): Promise<void> {
       };
     }
     newGroupName.value = '';
+    newGroupOpenMode.value = 'iframe';
   } catch (caught) {
     pageError.value = errorMessage(caught);
   } finally {
@@ -1320,6 +1633,7 @@ function startGroupEdit(group: Group): void {
   pageError.value = '';
   editingGroupId.value = group.id;
   editingGroupName.value = group.name;
+  editingGroupOpenMode.value = group.openMode ?? 'iframe';
   void nextTick(() => {
     const input = document.querySelector<HTMLInputElement>(`[data-group-edit="${group.id}"]`);
     input?.focus();
@@ -1330,6 +1644,7 @@ function startGroupEdit(group: Group): void {
 function cancelGroupEdit(): void {
   editingGroupId.value = null;
   editingGroupName.value = '';
+  editingGroupOpenMode.value = 'iframe';
 }
 
 async function saveGroupEdit(group: Group): Promise<void> {
@@ -1341,7 +1656,7 @@ async function saveGroupEdit(group: Group): Promise<void> {
     pageError.value = '请输入分组名称';
     return;
   }
-  if (name === group.name) {
+  if (name === group.name && editingGroupOpenMode.value === (group.openMode ?? 'iframe')) {
     cancelGroupEdit();
     return;
   }
@@ -1353,7 +1668,7 @@ async function saveGroupEdit(group: Group): Promise<void> {
   groupBusy.value = true;
   pageError.value = '';
   try {
-    const updated = await api.updateGroup(group.id, name);
+    const updated = await api.updateGroup(group.id, name, editingGroupOpenMode.value);
     if (bootstrap.value) {
       bootstrap.value = {
         ...bootstrap.value,

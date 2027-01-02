@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LineMode, StatusMode, TagInput } from './types.js';
+import type { LineMode, OpenMode, StatusMode, TagInput, TagOpenMode } from './types.js';
 
 export function isHttpUrl(value: string): boolean {
   try {
@@ -16,6 +16,13 @@ export function isLocalAssetUrl(value: string): boolean {
 
 export const lineModeSchema: z.ZodType<LineMode> = z.enum(['primary', 'backup']);
 export const statusModeSchema: z.ZodType<StatusMode> = z.enum(['none', 'onepanel', 'http']);
+export const openModeSchema: z.ZodType<OpenMode> = z.enum(['iframe', 'new-window', 'auto']);
+export const tagOpenModeSchema: z.ZodType<TagOpenMode> = z.enum([
+  'inherit',
+  'iframe',
+  'new-window',
+  'auto',
+]);
 
 const requiredUrl = z
   .string()
@@ -48,6 +55,14 @@ const settingsSchema = z
     panelTitle: optionalPanelTitle.optional().default(''),
     logoUrl: optionalLogoUrl.optional().default(''),
     alertWebhookUrl: optionalUrl.optional().default(''),
+    alertWebhookToken: z.string().max(500, 'Token 过长').optional().default(''),
+    alertWebhookHeaders: z.string().max(4000, '自定义请求头过长').optional().default(''),
+    alertWebhookEvents: z
+      .array(z.enum(['tag_down', 'tag_warning', 'tag_recovered']))
+      .max(3)
+      .refine((events) => new Set(events).size === events.length, '告警事件存在重复项')
+      .optional()
+      .default(['tag_down', 'tag_warning', 'tag_recovered']),
   })
   .strict();
 
@@ -85,6 +100,7 @@ export const tagInputSchema = z
     urlBackup: optionalUrl,
     statusMode: statusModeSchema,
     containers: containersSchema.optional().default([]),
+    openMode: tagOpenModeSchema.optional().default('inherit'),
   })
   .strict() satisfies z.ZodType<TagInput>;
 
@@ -97,11 +113,13 @@ export const persistedTagSchema = tagInputSchema.extend({
 export const groupInputSchema = z
   .object({
     name: groupNameSchema,
+    openMode: openModeSchema.optional(),
   })
   .strict();
 
 const persistedGroupSchema = groupInputSchema.extend({
   id: z.string().min(1).max(100),
+  openMode: openModeSchema.optional().default('iframe'),
 });
 
 const legacyTagInputSchema = z
@@ -113,6 +131,7 @@ const legacyTagInputSchema = z
     urlBackup: optionalUrl,
     statusMode: statusModeSchema,
     containers: containersSchema.optional().default([]),
+    openMode: tagOpenModeSchema.optional().default('inherit'),
   })
   .strict();
 
@@ -178,6 +197,14 @@ export const brandingUpdateSchema = z
 export const alertUpdateSchema = z
   .object({
     alertWebhookUrl: optionalUrl,
+    alertWebhookToken: z.string().max(500, 'Token 过长').optional().default(''),
+    alertWebhookHeaders: z.string().max(4000, '自定义请求头过长').optional().default(''),
+    alertWebhookEvents: z
+      .array(z.enum(['tag_down', 'tag_warning', 'tag_recovered']))
+      .max(3)
+      .refine((events) => new Set(events).size === events.length, '告警事件存在重复项')
+      .optional()
+      .default(['tag_down', 'tag_warning', 'tag_recovered']),
   })
   .strict();
 
@@ -229,5 +256,12 @@ export const backupBundleSchema = z
     exportedAt: z.string(),
     data: panelDataSchema,
     icons: z.record(z.string(), z.string()).optional().default({}),
+  })
+  .strict();
+
+export const backupRestoreSchema = z
+  .object({
+    bundle: backupBundleSchema,
+    mode: z.enum(['replace', 'merge']).default('replace'),
   })
   .strict();

@@ -1,12 +1,17 @@
 import type {
+  AlertLogEntry,
   AuthResponse,
+  AlertSettingsResponse,
+  AuthSession,
   BackgroundSettingResponse,
   BootstrapResponse,
   BackupBundle,
+  BackupRestoreMode,
   BrandingResponse,
   ContainerOptionsResponse,
   FrameCheckResponse,
   Group,
+  OpenMode,
   IconSearchResponse,
   LineMode,
   LocalIconCandidatesResponse,
@@ -15,6 +20,7 @@ import type {
   StatusResponse,
   StatusHistoryResponse,
   Tag,
+  TagHistoryResponse,
   TagInput,
 } from './types';
 
@@ -152,6 +158,16 @@ export const api = {
     setCsrfToken('');
   },
 
+  async getSessions(): Promise<{ sessions: AuthSession[] }> {
+    return apiFetch<{ sessions: AuthSession[] }>('/api/auth/sessions');
+  },
+
+  async revokeSession(id: string): Promise<void> {
+    await apiFetch<{ ok: boolean }>(`/api/auth/sessions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
   async getBootstrap(): Promise<BootstrapResponse> {
     const response = await apiFetch<BootstrapResponse>('/api/bootstrap');
     setCsrfToken(response.csrfToken);
@@ -254,11 +270,19 @@ export const api = {
     });
   },
 
-  async setAlertWebhook(alertWebhookUrl: string): Promise<{ alertWebhookUrl: string }> {
-    return apiFetch<{ alertWebhookUrl: string }>('/api/settings/alerts', {
+  async setAlertWebhook(input: AlertSettingsResponse): Promise<AlertSettingsResponse> {
+    return apiFetch<AlertSettingsResponse>('/api/settings/alerts', {
       method: 'PATCH',
-      body: { alertWebhookUrl },
+      body: input,
     });
+  },
+
+  async testAlertWebhook(): Promise<{ ok: boolean; status: number | null; error: string | null }> {
+    return apiFetch('/api/admin/alerts/test', { method: 'POST' });
+  },
+
+  async getAlertLog(): Promise<{ entries: AlertLogEntry[] }> {
+    return apiFetch<{ entries: AlertLogEntry[] }>('/api/admin/alerts/log');
   },
 
   async setLineMode(lineMode: LineMode): Promise<{ lineMode: LineMode }> {
@@ -287,6 +311,12 @@ export const api = {
     await apiFetch<void>(`/api/admin/tabs/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
+  async getTagStatusHistory(id: string): Promise<TagHistoryResponse> {
+    return apiFetch<TagHistoryResponse>(
+      `/api/admin/tags/${encodeURIComponent(id)}/status-history`,
+    );
+  },
+
   async batchTabs(
     payload:
       | { action: 'move'; ids: string[]; groupId: string | null }
@@ -306,14 +336,14 @@ export const api = {
     });
   },
 
-  async createGroup(name: string): Promise<Group> {
-    return apiFetch<Group>('/api/admin/groups', { method: 'POST', body: { name } });
+  async createGroup(name: string, openMode: OpenMode = 'iframe'): Promise<Group> {
+    return apiFetch<Group>('/api/admin/groups', { method: 'POST', body: { name, openMode } });
   },
 
-  async updateGroup(id: string, name: string): Promise<Group> {
+  async updateGroup(id: string, name: string, openMode?: OpenMode): Promise<Group> {
     return apiFetch<Group>(`/api/admin/groups/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      body: { name },
+      body: openMode === undefined ? { name } : { name, openMode },
     });
   },
 
@@ -332,10 +362,13 @@ export const api = {
     return apiFetch<BackupBundle>('/api/admin/backup');
   },
 
-  async restoreBackup(bundle: BackupBundle): Promise<{ ok: true }> {
+  async restoreBackup(
+    bundle: BackupBundle,
+    mode: BackupRestoreMode = 'replace',
+  ): Promise<{ ok: true }> {
     return apiFetch<{ ok: true }>('/api/admin/backup/restore', {
       method: 'POST',
-      body: bundle,
+      body: { bundle, mode },
     });
   },
 };

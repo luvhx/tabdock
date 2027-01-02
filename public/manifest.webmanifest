@@ -1,0 +1,24 @@
+{
+  "name": "TabQuay",
+  "short_name": "TabQuay",
+  "description": "自托管标签导航面板，集中访问内网服务并展示 1Panel 状态。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
