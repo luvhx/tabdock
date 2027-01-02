@@ -2035,32 +2035,42 @@ body.is-sidebar-resizing {
 
 /* Admin */
 .admin-shell {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .admin-topbar {
-  position: sticky;
+  position: relative;
   z-index: 20;
-  top: 0;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-height: 78px;
-  padding: 14px 32px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 22px;
   border-bottom: 1px solid var(--border);
   background: var(--topbar-bg);
   backdrop-filter: blur(18px);
 }
 
 .admin-brand {
-  padding-left: 0;
+  gap: 8px;
+  padding: 0;
+}
+
+.admin-brand .brand-mark {
+  width: 36px;
+  height: 36px;
 }
 
 .admin-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
 }
 
 .admin-user {
@@ -2083,9 +2093,16 @@ body.is-sidebar-resizing {
 }
 
 .admin-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.admin-content {
   width: min(1400px, 100%);
   margin: 0 auto;
-  padding: 30px 32px 60px;
+  padding: 24px 32px 60px;
 }
 
 .admin-heading {
@@ -3851,7 +3868,7 @@ body.is-tag-dragging {
     padding: 12px 18px;
   }
 
-  .admin-main {
+  .admin-content {
     padding: 24px 18px 48px;
   }
 

@@ -28,6 +28,7 @@
     </header>
 
     <main class="admin-main">
+      <div class="admin-content">
       <div v-if="loading" class="page-loading">
         <Loader2 :size="28" class="spin" />
         <span>正在读取标签配置…</span>
@@ -487,6 +488,7 @@
           </article>
         </section>
       </template>
+      </div>
     </main>
 
     <TagFormModal
